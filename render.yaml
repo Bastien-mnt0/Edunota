@@ -1,0 +1,17 @@
+# Déploiement du relais EDUNOTA sur Render (Blueprint). Voir relay/README.md.
+services:
+  - type: web
+    name: edunota-relay
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: relay
+    buildCommand: echo "rien à construire"
+    startCommand: node relay.js
+    envVars:
+      - key: ALLOWED_ORIGIN
+        value: https://bastien-mnt0.github.io
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "1"

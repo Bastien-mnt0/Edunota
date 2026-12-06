@@ -1,0 +1,4 @@
+# Remplace relais.example.org par ton nom de domaine (DNS pointé vers le serveur) : HTTPS automatique.
+relais.example.org {
+	reverse_proxy 127.0.0.1:8787
+}
