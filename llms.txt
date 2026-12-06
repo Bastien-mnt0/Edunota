@@ -5,7 +5,7 @@
 ## Fonctionnement
 
 - L'élève se connecte avec son propre compte EcoleDirecte sur la page d'application. EDUNOTA n'a pas de compte propre.
-- Les requêtes passent par un relais technique (Cloudflare Workers) vers l'API d'EcoleDirecte. EDUNOTA n'a ni base de données ni stockage serveur : les identifiants et les données scolaires ne sont pas enregistrés côté serveur.
+- Les requêtes passent par un relais technique (hébergé chez Render) vers l'API d'EcoleDirecte. EDUNOTA n'a ni base de données ni stockage serveur : les identifiants et les données scolaires ne sont pas enregistrés côté serveur.
 - Ce qui est conservé reste dans le navigateur de l'utilisateur (stockage local) ou dans son propre cloud EcoleDirecte (dossiers « EDUNOTA » et « MON CLOUD EDUNOTA »).
 - Aucun cookie, aucune publicité, aucune mesure d'audience.
 

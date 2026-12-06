@@ -39,7 +39,7 @@ node server.js
 puis ouvre http://localhost:3000 (Node 18 ou plus). La page d'accueil EDUNOTA s'affiche ; la carte **École Directe** ouvre l'application (`/ecoledirecte.html`).
 
 ## Sur GitHub Pages
-GitHub Pages n'héberge que des fichiers statiques : l'API d'EcoleDirecte bloque les appels directs depuis un navigateur (CORS), il faut donc un petit relais. Le plus simple et gratuit : un Cloudflare Worker.
+GitHub Pages n'héberge que des fichiers statiques : l'API d'EcoleDirecte bloque les appels directs depuis un navigateur (CORS), il faut donc un petit relais. Le relais peut être un Cloudflare Worker (`worker.js`) ou, au choix, le relais auto-hébergé de `relay/` (voir `relay/README.md`, déploiement sur Render fourni dans `render.yaml`).
 
 1. Crée un dépôt GitHub et envoie le projet :
    ```
@@ -63,7 +63,7 @@ Sur GitHub Pages, l'adresse racine (`https://TON-PSEUDO.github.io/TON-DEPOT/`) o
 Les cartes de la page d'accueil sont générées depuis le tableau `PLATFORMS` de `edunota.js`. Pour activer Pronote : passer son `status` de `'soon'` à `'available'` et renseigner son `href` (page d'entrée de son application). Un nouvel environnement s'ajoute de la même façon, avec une entrée de plus dans le tableau.
 
 ## À savoir
-- Tes identifiants passent par ton Worker pour aller chez EcoleDirecte : n'en donne pas l'accès à d'autres personnes. Ils ne sont jamais enregistrés (seul l'identifiant peut être mémorisé sur l'appareil, jamais le mot de passe).
+- Tes identifiants passent par ton relais (Worker ou `relay/`) pour aller chez EcoleDirecte : n'en donne pas l'accès à d'autres personnes. Ils ne sont jamais enregistrés (seul l'identifiant peut être mémorisé sur l'appareil, jamais le mot de passe).
 - EcoleDirecte peut bloquer les adresses de Cloudflare (protection anti-robot) ou changer son API sans prévenir. Si le Worker échoue, le mode local reste possible.
 - La synchronisation entre appareils (états et urgences des devoirs, devoirs personnels) utilise le fichier `edunota.json` du dossier « EDUNOTA », à la racine de ton cloud École Directe. L'onglet Cloud n'affiche et ne modifie que « MON CLOUD EDUNOTA », jamais ce fichier.
 - Les messages sont en lecture seule et leur contenu est nettoyé avant affichage (pas de scripts ni d'images distantes).
