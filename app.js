@@ -140,6 +140,7 @@ const faStore = {
 async function login(fa = []) {
   const res = await api('/v3/login.awp', { identifiant: $('#id').value.trim(), motdepasse: $('#pw').value, isRelogin: false, ...(fa.length ? { cn: fa[0].cn, cv: fa[0].cv } : {}), uuid: '', fa });
   if (res.code === 250) { if (fa.length) faStore.clear(); return startQcm(); } // 250 = QCM exigé (clés absentes ou refusées)
+  if (res.code === 505) throw new Error('Connexion refusée. Va voir tes e-mails : EcoleDirecte t\'a peut-être envoyé un message de sécurité. Clique sur « Autoriser la connexion », puis réessaie. Si tu n\'as reçu aucun e-mail, vérifie ton identifiant et ton mot de passe.');
   if (res.code !== 200) throw new Error((res.message || 'Connexion refusée') + ' [étape : connexion, code ' + res.code + '] {' + S.dbg + '}');
   S.t2fa = ''; // connexion terminée : le 2FA-Token ne sert plus
   const acc = res.data.accounts[0];
