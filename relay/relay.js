@@ -1,7 +1,8 @@
-// EDUNOTA — relais auto-hébergé (voie C) : Node 18+, aucune dépendance. Même rôle que worker.js, sans Cloudflare.
+// EDUNOTA — relais auto-hébergé (voie C) : Node 18+. Même rôle que worker.js, sans Cloudflare. École Directe : aucune dépendance ; Pronote : module pronote.js (Pawnote, côté serveur uniquement).
 // Il ne sert aucune page : il relaie uniquement l'API École Directe pour ALLOWED_ORIGIN. Les mots de passe transitent par TON serveur, jamais par un tiers.
 // Sans état : les cookies font l'aller-retour avec le navigateur. À placer derrière un proxy HTTPS (Caddy, nginx) : voir relay/README.md.
 const http = require('http');
+const pronote = require('./pronote.js');
 
 const PORT = process.env.PORT || 8787;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -105,6 +106,7 @@ http.createServer(async (req, res) => {
   const { pathname, searchParams } = new URL(req.url, 'http://x');
   try {
     if (req.method !== 'POST') return reply({ error: 'introuvable' }, 404);
+    if (pathname.startsWith('/api/pn/')) return await pronote.handle({ pathname, body: await readJson(req), ip, limited, reply, res, cors });
     if (pathname === '/api/gtk') {
       if (limited(ip, 'login', 20, 600e3)) return tooMany();
       const r = await ed('/v3/login.awp?gtk=1', { method: 'GET' });

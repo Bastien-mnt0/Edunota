@@ -5,7 +5,7 @@ Plateforme scolaire non officielle qui regroupe plusieurs environnements scolair
 | Environnement | État |
 |---|---|
 | École Directe | Disponible |
-| Pronote | Bientôt disponible |
+| Pronote | Disponible (analyse, mode DP, mode Sportif) |
 
 Pour École Directe :
 - **Accueil** : moyenne, prochains cours, devoirs à faire, dernières notes et derniers messages.
@@ -34,6 +34,7 @@ worker.js        même relais, version Cloudflare Worker
 
 ## En local
 ```
+cd relay && npm ci && cd ..   # une seule fois : installe Pawnote, nécessaire pour Pronote
 node server.js
 ```
 puis ouvre http://localhost:3000 (Node 18 ou plus). La page d'accueil EDUNOTA s'affiche ; la carte **École Directe** ouvre l'application (`/ecoledirecte.html`).

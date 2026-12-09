@@ -6,7 +6,7 @@ services:
     plan: free
     region: frankfurt
     rootDir: relay
-    buildCommand: echo "rien à construire"
+    buildCommand: npm ci --omit=dev
     startCommand: node relay.js
     envVars:
       - key: ALLOWED_ORIGIN

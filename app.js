@@ -28,7 +28,7 @@ function show(view) {
   $('#who').classList.toggle('hidden', view !== 'app');
   $('#sport').classList.toggle('hidden', view !== 'app');
   $('#dp').classList.toggle('hidden', view !== 'app');
-  if (view !== 'app') $('#eleve').classList.add('hidden');
+  if (view !== 'app') { $('#eleve').classList.add('hidden'); $('#demoPill').classList.add('hidden'); }
 }
 
 // ---------- Session conservée (jamais le mot de passe) ----------
@@ -128,7 +128,7 @@ const applyTheme = (t) => { document.documentElement.dataset.theme = t; store.se
 applyTheme(store.get('ed-theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 $('#theme').onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 // ---------- Connexion ----------
-function setWho() { $('#school').textContent = S.school || ''; $('#who').textContent = `${S.eleve.prenom} ${S.eleve.nom || ''}`.trim(); syncDp(); }
+function setWho() { $('#demoPill').classList.toggle('hidden', !S.demo); $('#school').textContent = S.school || ''; $('#who').textContent = `${S.eleve.prenom} ${S.eleve.nom || ''}`.trim(); syncDp(); }
 // Clés du QCM de sécurité (cn/cv, réutilisables selon la doc) : gardées uniquement avec « Rester connecté », pour un seul identifiant.
 // Elles ne remplacent pas le mot de passe : il reste obligatoire à chaque connexion. Effacées si l'API les refuse.
 const FA_KEY = 'ed-fa';
@@ -196,8 +196,18 @@ async function startDemo() {
   Object.assign(S, { demo: true, cookies: {}, token: 'demo-local', eleves: [acc], eleve: acc, notes: null, hist: undefined, hw: null, school: acc.nomEtablissement, acc: { id: acc.id, type: 'E' }, keep: false, periode: undefined });
   CF.t = null; CF.cur = null; CF.bin = false; CF.path = [];
   $('#pw').value = ''; $('#pw').type = 'password'; $('#eleve').classList.add('hidden');
-  setWho(); show('app'); openTab('home');
+  setWho(); show('app');
+  const old = $('#demoBar'); if (old) old.remove();
+  $('#app').insertAdjacentHTML('afterbegin', '<div id="demoBar" class="demobar"><span><b>Mode démonstration</b> : élève, notes et messages fictifs. Rien n\'est envoyé ni enregistré.</span><button type="button" id="demoExit">Quitter la démo</button></div>');
+  openTab('home');
 }
+$('#demo').onclick = async () => { // bouton « Lancer la démo » : même session fictive que les identifiants de démonstration, sans les saisir
+  $('#loginErr').textContent = '';
+  $('#demo').disabled = true;
+  try { await startDemo(); } catch (e) { $('#loginErr').textContent = e.message; }
+  $('#demo').disabled = false;
+};
+document.addEventListener('click', (e) => { if (e.target.closest('#demoExit')) $('#logout').click(); });
 async function doLogin() {
   $('#loginErr').textContent = '';
   $('#go').disabled = true;
