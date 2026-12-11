@@ -1984,7 +1984,7 @@ const WX_PLACE = { name: 'Marseille', lat: 43.2965, lon: 5.3698 };
 const WX_MODELS = { meteofrance_arome_france_hd: ['AROME France HD (Météo-France)', '≈ 1,5 km'], meteofrance_arome_france: ['AROME France (Météo-France)', '≈ 2,5 km'], icon_eu: ['ICON-EU (DWD)', '≈ 7 km'], ecmwf_ifs: ['ECMWF IFS', '≈ 9 km'], gfs_seamless: ['GFS (NOAA)', '≈ 13 km'] };
 const WX_COMP = 'ecmwf_ifs025';
 const WX_CUR = ['temperature_2m', 'apparent_temperature', 'weather_code', 'wind_speed_10m', 'wind_gusts_10m', 'wind_direction_10m', 'precipitation', 'cloud_cover'];
-const WX_HR = ['wind_speed_10m', 'wind_gusts_10m', 'wind_direction_10m', 'precipitation', 'cloud_cover', 'precipitation_probability'];
+const WX_HR = ['wind_speed_10m', 'wind_gusts_10m', 'wind_direction_10m', 'precipitation', 'cloud_cover', 'precipitation_probability', 'temperature_2m', 'apparent_temperature', 'weather_code'];
 const WX_DAY = ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_sum', 'wind_speed_10m_max', 'wind_gusts_10m_max', 'wind_direction_10m_dominant', 'cloud_cover_mean', 'precipitation_probability_max'];
 const WX_CODE = { 0: 'Ciel dégagé', 1: 'Plutôt dégagé', 2: 'Partiellement nuageux', 3: 'Couvert', 45: 'Brouillard', 48: 'Brouillard givrant', 51: 'Bruine légère', 53: 'Bruine', 55: 'Bruine dense', 56: 'Bruine verglaçante', 57: 'Bruine verglaçante', 61: 'Pluie faible', 63: 'Pluie', 65: 'Pluie forte', 66: 'Pluie verglaçante', 67: 'Pluie verglaçante', 71: 'Neige faible', 73: 'Neige', 75: 'Neige forte', 77: 'Grains de neige', 80: 'Averses faibles', 81: 'Averses', 82: 'Averses violentes', 85: 'Averses de neige', 86: 'Averses de neige', 95: 'Orage', 96: 'Orage et grêle', 99: 'Orage et grêle' };
 const WX_DIR = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
@@ -1995,6 +1995,7 @@ let wxSeq = 0, wxFound = [];
 const savedPlace = store.get('ed-place');
 S.sport = !!store.get('ed-sport', false);
 S.place = savedPlace && savedPlace.name && Number.isFinite(savedPlace.lat) && Number.isFinite(savedPlace.lon) ? savedPlace : WX_PLACE;
+S.placeAuto = !(savedPlace && savedPlace.name && Number.isFinite(savedPlace.lat) && Number.isFinite(savedPlace.lon)); // sans lieu choisi à la main : position de l'appareil, sinon Marseille
 S.wxModel = WX_MODELS[store.get('ed-wx-model2')] ? store.get('ed-wx-model2') : 'meteofrance_arome_france_hd';
 
 const wxRange = () => { const t = iso(new Date()); return S.tab === 'edt' && S.wxR ? S.wxR : { a: t, b: t, day: true }; };
@@ -2047,7 +2048,78 @@ async function wxGet(p, r) {
   throw err;
 }
 const wxLink = (p) => `https://www.windguru.cz/map/?lat=${p.lat.toFixed(4)}&lon=${p.lon.toFixed(4)}&zoom=10`;
-const wxHead = (p) => `<h3><span>Météo · ${esc(p.name)}</span><button type="button" class="link" data-wx="place">Changer</button></h3>`;
+const wxHead = (p) => `<h3><span>Météo · ${esc(p.name)}${p.auto ? ' <small class="mute">(ma position)</small>' : ''}</span><button type="button" class="link" data-wx="place">Changer</button></h3>`;
+// Position de l'appareil (demandée une fois par page, jamais enregistrée) ; refus ou indisponible : on reste sur Marseille.
+let wxLocP = null, wxD = null;
+function wxLocate() {
+  if (!S.placeAuto || !navigator.geolocation) return Promise.resolve(false);
+  return (wxLocP ||= new Promise((ok) => navigator.geolocation.getCurrentPosition(async (pos) => {
+    const lat = +pos.coords.latitude.toFixed(3), lon = +pos.coords.longitude.toFixed(3); let name = 'Ma position';
+    try { const r = await fetch('https://geo.api.gouv.fr/communes?' + new URLSearchParams({ lat, lon, fields: 'nom', format: 'json' })), c = r.ok && (await r.json())[0]; if (c && c.nom) name = c.nom; } catch { /* nom générique */ }
+    S.place = { name, lat, lon, auto: true }; ok(true);
+  }, () => ok(false), { timeout: 8e3, maximumAge: 10 * 60e3 })));
+}
+// Chiffres affichés pour une heure choisie (i) ou, sans curseur (null), pour « maintenant » / la journée.
+function wxStats(d, i) {
+  const j = d.j, c = j.current, h = j.hourly, dl = j.daily, u = (v) => (v == null ? '–' : Math.round(v)), kmh = (v) => (v == null ? '' : Math.round(v * 1.852) + ' km/h');
+  const today = d.r.a === iso(new Date()), live = today && !!c && c.temperature_2m != null && c.wind_speed_10m != null;
+  const rain = h.precipitation.reduce((a, v) => a + (v || 0), 0);
+  const probs = h.precipitation_probability.filter((v) => v != null), prob = probs.length ? Math.max(...probs) : null;
+  const pmax = Math.max(...h.precipitation.filter((v) => v != null), 0), ph = h.precipitation.indexOf(pmax);
+  const inten = (x) => (x < 0.1 ? 'Aucune' : x < 2.5 ? 'Faible' : x < 7.6 ? 'Modérée' : 'Forte');
+  const cl = (v) => (v < 20 ? 'dégagé' : v < 50 ? 'peu nuageux' : v < 80 ? 'nuageux' : 'couvert');
+  const cell = (t, v, s) => `<div><small>${t}</small><b class="num">${v}</b><small>${s || ''}</small></div>`;
+  const hh = i == null ? '' : String(i).padStart(2, '0') + ' h';
+  let k, rainCells;
+  if (i == null) {
+    const cc = live ? c.cloud_cover : dl.cloud_cover_mean[0];
+    k = live
+      ? { t: c.temperature_2m, code: c.weather_code, sub: 'ressenti ' + u(c.apparent_temperature) + '°', w: c.wind_speed_10m, g: c.wind_gusts_10m, dir: c.wind_direction_10m, prs: 'en ce moment : ' + fmt(c.precipitation, 1) + ' mm', wl: 'Vent', gl: 'Rafales' }
+      : { t: dl.temperature_2m_max[0], code: dl.weather_code[0], sub: 'min ' + u(dl.temperature_2m_min[0]) + '°', w: dl.wind_speed_10m_max[0], g: dl.wind_gusts_10m_max[0], dir: dl.wind_direction_10m_dominant[0], prs: 'sur la journée', wl: 'Vent max', gl: 'Rafales max' };
+    rainCells = cell('Pluie du jour', fmt(rain, 1) + ' mm', k.prs)
+      + (prob != null ? cell('Probabilité de pluie', u(prob) + ' %', 'maximum de la journée') : '')
+      + cell('Intensité', inten(pmax), pmax >= 0.1 ? `pic ${fmt(pmax, 1)} mm/h vers ${ph} h` : '')
+      + (cc != null ? cell('Nuages', u(cc) + ' %', cl(cc) + (live ? '' : ' (moyenne)')) : '');
+  } else {
+    const pr = h.precipitation[i] || 0, pp = h.precipitation_probability[i], cc = h.cloud_cover[i];
+    k = { t: h.temperature_2m[i], code: h.weather_code[i], sub: (h.apparent_temperature[i] != null ? 'ressenti ' + u(h.apparent_temperature[i]) + '° · ' : '') + 'prévision de ' + hh, w: h.wind_speed_10m[i], g: h.wind_gusts_10m[i], dir: h.wind_direction_10m[i], wl: 'Vent à ' + hh, gl: 'Rafales à ' + hh };
+    rainCells = cell('Pluie à ' + hh, fmt(pr, 1) + ' mm/h', 'cumul du jour : ' + fmt(rain, 1) + ' mm')
+      + (pp != null ? cell('Probabilité de pluie', u(pp) + ' %', 'à ' + hh) : '')
+      + cell('Intensité', inten(pr), pr >= 0.1 ? fmt(pr, 1) + ' mm/h' : '')
+      + (cc != null ? cell('Nuages', u(cc) + ' %', cl(cc)) : '');
+  }
+  return {
+    main: `<b class="num wxt">${k.t == null ? '–' : u(k.t) + '°'}</b><div><div>${esc(WX_CODE[k.code] || (k.t == null ? '' : '–'))}</div><span class="mute">${k.sub}</span></div>`,
+    cells: cell(k.wl, u(k.w) + ' kn', kmh(k.w)) + cell(k.gl, u(k.g) + ' kn', kmh(k.g)) + cell('Direction', `${wxArrow(k.dir)} ${wxDir(k.dir)}`, k.dir == null ? '' : Math.round(k.dir) + '°') + rainCells,
+  };
+}
+// Curseur en pointillé : déplace la ligne, les repères sur les courbes et recalcule les encarts pour l'heure choisie (null : retour à « maintenant »).
+function wxCursor(i) {
+  const svg = $('#wx .wxch'); if (!svg || !wxD) return;
+  const d = wxD.d, h = d.j.hourly, n = h.wind_speed_10m.length, today = d.r.a === iso(new Date());
+  const now = today ? (d.j.current && d.j.current.time ? +d.j.current.time.slice(11, 13) : new Date().getHours()) : -1, at = i == null ? now : i;
+  const top = +svg.dataset.top, X = (k) => 26 + (k / (n - 1)) * (300 - 26 - 6), Y = (v) => 8 + (1 - v / top) * (150 - 8 - 30);
+  const g = svg.querySelector('#wxcur'), on = at >= 0 && at < n;
+  g.style.visibility = on ? 'visible' : 'hidden';
+  if (on) {
+    const x = X(at).toFixed(1), ln = g.querySelector('line'); ln.setAttribute('x1', x); ln.setAttribute('x2', x); g.querySelector('.hd').setAttribute('cx', x);
+    [['.m1', h.wind_speed_10m[at]], ['.m2', h.wind_gusts_10m[at]]].forEach(([sel, v]) => { const c = g.querySelector(sel); c.setAttribute('cx', x); if (v == null) c.style.visibility = 'hidden'; else { c.style.visibility = 'visible'; c.setAttribute('cy', Y(v).toFixed(1)); } });
+  }
+  const st = wxStats(d, i); $('#wxmain').innerHTML = st.main; $('#wxs').innerHTML = st.cells;
+  const t = $('#wxt'); if (t) t.innerHTML = i == null ? (today ? 'Glisse le curseur pour voir une autre heure.' : 'Touche ou glisse sur la courbe pour voir une heure.') : `Prévision de ${String(i).padStart(2, '0')} h · <button type="button" class="link" data-wx="reset">${today ? 'Maintenant' : 'Vue du jour'}</button>`;
+  svg.dataset.cur = i == null ? '' : i;
+}
+(() => {
+  let drag = null;
+  const idx = (e, svg) => { const r = svg.getBoundingClientRect(), n = +svg.dataset.n, sx = ((e.clientX - r.left) / r.width) * 300; return Math.max(0, Math.min(n - 1, Math.round(((sx - 26) / (300 - 26 - 6)) * (n - 1)))); };
+  document.addEventListener('pointerdown', (e) => { const svg = e.target.closest && e.target.closest('.wxch'); if (!svg) return; drag = svg; try { svg.setPointerCapture(e.pointerId); } catch { /* navigateur ancien */ } wxCursor(idx(e, svg)); });
+  document.addEventListener('pointermove', (e) => { if (drag) wxCursor(idx(e, drag)); });
+  const end = () => { drag = null; };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  document.addEventListener('keydown', (e) => { const svg = e.target.closest && e.target.closest('.wxch'); if (!svg || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return; e.preventDefault(); const n = +svg.dataset.n, cur = svg.dataset.cur === '' || svg.dataset.cur == null ? Math.max(0, Math.min(n - 1, new Date().getHours())) : +svg.dataset.cur; wxCursor(Math.max(0, Math.min(n - 1, cur + (e.key === 'ArrowRight' ? 1 : -1)))); });
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-wx=reset]')) wxCursor(null); });
+})();
+
 
 function wxChart(h, now) {
   const W = 300, H = 150, P = { l: 26, r: 6, t: 8, b: 30 }, sp = h.wind_speed_10m, gu = h.wind_gusts_10m, dr = h.wind_direction_10m, n = sp.length;
@@ -2057,8 +2129,9 @@ function wxChart(h, now) {
   const mute = 'style="fill:var(--mute)" font-size="10"';
   const grid = [0, top / 2, top].map((v) => `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" style="stroke:var(--line)"/><text x="${P.l - 4}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" ${mute}>${Math.round(v)}</text>`).join('');
   const ticks = Array.from({ length: Math.floor((n - 1) / 3) + 1 }, (_, k) => k * 3).map((i) => `<text x="${X(i).toFixed(1)}" y="${H - 16}" text-anchor="middle" ${mute}>${String(i).padStart(2, '0')}h</text>${dr[i] == null ? '' : `<g transform="translate(${X(i).toFixed(1)} ${H - 6}) rotate(${dr[i] + 180}) scale(.7)" style="fill:var(--mute)"><path d="M0-6L4 5 0 3-4 5z"/></g>`}`).join('');
-  const nowX = now >= 0 && now < n ? `<line x1="${X(now).toFixed(1)}" x2="${X(now).toFixed(1)}" y1="${P.t}" y2="${H - P.b}" stroke-dasharray="3 3" style="stroke:var(--mute)"/>` : '';
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution du vent sur la journée, en nœuds">${grid}${nowX}<path d="${line(sp)}L${X(n - 1).toFixed(1)},${Y(0).toFixed(1)}L${X(0).toFixed(1)},${Y(0).toFixed(1)}Z" style="fill:var(--accent);fill-opacity:.14;stroke:none"/><path d="${line(sp)}" fill="none" stroke-width="2" style="stroke:var(--accent)"/><path d="${line(gu)}" fill="none" stroke-width="1.5" stroke-dasharray="4 3" style="stroke:var(--blue)"/>${ticks}</svg>`;
+  const cx = (now >= 0 && now < n ? X(now) : 0).toFixed(1), vis = now >= 0 && now < n ? 'visible' : 'hidden', mk = (cl, v, col) => `<circle class="${cl}" cx="${cx}" cy="${v == null ? 0 : Y(v).toFixed(1)}" r="3.5" style="fill:${col};stroke:var(--card);stroke-width:1.5;visibility:${v == null || vis === 'hidden' ? 'hidden' : 'visible'}"/>`;
+  const nowX = `<g id="wxcur" style="visibility:${vis}"><line x1="${cx}" x2="${cx}" y1="${P.t}" y2="${H - P.b}" stroke-dasharray="3 3" style="stroke:var(--mute)"/>${mk('m2', gu[Math.max(0, now)], 'var(--blue)')}${mk('m1', sp[Math.max(0, now)], 'var(--accent)')}<circle class="hd" cx="${cx}" cy="${P.t}" r="5" style="fill:var(--accent);stroke:var(--card);stroke-width:2"/></g>`;
+  return `<svg class="wxch" tabindex="0" data-n="${n}" data-top="${top}" data-cur="" viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution du vent sur la journée, en nœuds : glisse pour choisir l'heure" style="touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none;outline:none">${grid}<path d="${line(sp)}L${X(n - 1).toFixed(1)},${Y(0).toFixed(1)}L${X(0).toFixed(1)},${Y(0).toFixed(1)}Z" style="fill:var(--accent);fill-opacity:.14;stroke:none"/><path d="${line(sp)}" fill="none" stroke-width="2" style="stroke:var(--accent)"/><path d="${line(gu)}" fill="none" stroke-width="1.5" stroke-dasharray="4 3" style="stroke:var(--blue)"/>${ticks}${nowX}<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/></svg>`;
 }
 
 function wxHtml(d) {
@@ -2072,25 +2145,12 @@ function wxHtml(d) {
     return `${wxHead(p)}${rows}<p class="mute wxh">Min / max · cumul de pluie (probabilité max) · vent max en nœuds · ☁ couverture nuageuse moyenne</p>${foot('semaine du ' + esc(longDate(d.r.a)))}`;
   }
   const today = d.r.a === iso(new Date()), live = today && !!c && c.temperature_2m != null && c.wind_speed_10m != null;
-  const rain = h.precipitation.reduce((a, v) => a + (v || 0), 0), now = today ? (c && c.time ? +c.time.slice(11, 13) : new Date().getHours()) : -1;
-  const pk = h.wind_speed_10m.reduce((m, v, i, a) => (v > a[m] ? i : m), 0), gmax = Math.max(...h.wind_gusts_10m.filter((v) => v != null));
-  const pmax = Math.max(...h.precipitation.filter((v) => v != null), 0), ph = h.precipitation.indexOf(pmax);
-  const inten = pmax < 0.1 ? 'Aucune' : pmax < 2.5 ? 'Faible' : pmax < 7.6 ? 'Modérée' : 'Forte';
-  const probs = h.precipitation_probability.filter((v) => v != null), prob = probs.length ? Math.max(...probs) : null;
-  const cl = (v) => (v < 20 ? 'dégagé' : v < 50 ? 'peu nuageux' : v < 80 ? 'nuageux' : 'couvert');
-  const cc = live ? c.cloud_cover : dl.cloud_cover_mean[0];
-  const k = live
-    ? { t: c.temperature_2m, code: c.weather_code, sub: 'ressenti ' + u(c.apparent_temperature) + '°', w: c.wind_speed_10m, g: c.wind_gusts_10m, dir: c.wind_direction_10m, prs: 'en ce moment : ' + fmt(c.precipitation, 1) + ' mm', wl: 'Vent', gl: 'Rafales' }
-    : { t: dl.temperature_2m_max[0], code: dl.weather_code[0], sub: 'min ' + u(dl.temperature_2m_min[0]) + '°', w: dl.wind_speed_10m_max[0], g: dl.wind_gusts_10m_max[0], dir: dl.wind_direction_10m_dominant[0], prs: 'sur la journée', wl: 'Vent max', gl: 'Rafales max' };
-  const cell = (t, v, s) => `<div><small>${t}</small><b class="num">${v}</b><small>${s || ''}</small></div>`;
-  const rainCells = cell('Pluie du jour', fmt(rain, 1) + ' mm', k.prs)
-    + (prob != null ? cell('Probabilité de pluie', u(prob) + ' %', 'maximum de la journée') : '')
-    + cell('Intensité', inten, pmax >= 0.1 ? `pic ${fmt(pmax, 1)} mm/h vers ${ph} h` : '')
-    + (cc != null ? cell('Nuages', u(cc) + ' %', cl(cc) + (live ? '' : ' (moyenne)')) : '');
+  const now = today ? (c && c.time ? +c.time.slice(11, 13) : new Date().getHours()) : -1;
+  const pk = h.wind_speed_10m.reduce((m, v, i, a) => (v > a[m] ? i : m), 0), gmax = Math.max(...h.wind_gusts_10m.filter((v) => v != null)), st = wxStats(d, null);
   return `${wxHead(p)}
-    <div class="wxmain"><b class="num wxt">${u(k.t)}°</b><div><div>${esc(WX_CODE[k.code] || '–')}</div><span class="mute">${k.sub}</span></div></div>
-    <div class="wxs">${cell(k.wl, u(k.w) + ' kn', kmh(k.w))}${cell(k.gl, u(k.g) + ' kn', kmh(k.g))}${cell('Direction', `${wxArrow(k.dir)} ${wxDir(k.dir)}`, k.dir == null ? '' : Math.round(k.dir) + '°')}${rainCells}</div>
-    <div class="mute wxh">Vent sur la journée (nœuds)</div>${wxChart(h, now)}
+    <div class="wxmain" id="wxmain">${st.main}</div>
+    <div class="wxs" id="wxs">${st.cells}</div>
+    <div class="mute wxh">Vent sur la journée (nœuds) · <span id="wxt">${today ? 'Glisse le curseur pour voir une autre heure.' : 'Touche ou glisse sur la courbe pour voir une heure.'}</span></div>${wxChart(h, now)}
     <div class="mute legend"><span><i class="lg" style="background:var(--accent)"></i>Vent</span><span><i class="lg" style="background:var(--blue)"></i>Rafales</span><span>Flèches : sens du vent</span></div>
     <p class="mute">Pic : ${u(h.wind_speed_10m[pk])} kn vers ${pk} h, rafales jusqu'à ${u(gmax)} kn.</p>
     ${foot(live ? 'valeurs de ' + esc(c.time.slice(11, 16)) : 'prévisions du ' + esc(longDate(d.r.a)))}`;
@@ -2099,7 +2159,7 @@ function wxHtml(d) {
 async function wxLoad() {
   const my = ++wxSeq, put = (html) => { if (my === wxSeq && $('#wx')) $('#wx').innerHTML = html; };
   put(`${wxHead(S.place)}<p class="mute">Chargement…</p>`);
-  try { put(wxHtml(await wxGet(S.place, wxRange()))); }
+  try { if (S.placeAuto) { put(`${wxHead(S.place)}<p class="mute">Localisation…</p>`); await wxLocate(); } const d = await wxGet(S.place, wxRange()); wxD = { d }; put(wxHtml(d)); }
   catch (e) { put(`${wxHead(S.place)}<p class="mute">${esc(e.message || 'Météo indisponible')}</p><a class="link" href="${wxLink(S.place)}" target="_blank" rel="noopener">Voir sur Windguru ↗</a>`); }
 }
 function wxMount(where) {
@@ -2114,10 +2174,10 @@ function wxMount(where) {
   }
   wxLoad();
 }
-function wxSetPlace(p) { S.place = p; store.set('ed-place', p); modal.open(false); wxLoad(); }
+function wxSetPlace(p) { S.place = p; S.placeAuto = !!p.auto; if (p.auto) { wxLocP = null; try { localStorage.removeItem('ed-place'); } catch { /* ignoré */ } } else store.set('ed-place', p); modal.open(false); wxLoad(); }
 function wxPlaceModal() {
   $('#mtitle').textContent = 'Localisation météo';
-  $('#mbody').innerHTML = '<label for="wxq">Ville</label><input id="wxq" maxlength="80" autocomplete="off" placeholder="Ex. : La Ciotat, Nice, Paris…"><button type="button" id="wxs">Rechercher</button> <button type="button" id="wxd" class="link">Revenir à Marseille</button><div id="wxr"></div><div id="wxe" class="err" role="alert"></div>';
+  $('#mbody').innerHTML = '<label for="wxq">Ville</label><input id="wxq" maxlength="80" autocomplete="off" placeholder="Ex. : La Ciotat, Nice, Paris…"><button type="button" id="wxs">Rechercher</button> <button type="button" id="wxg" class="link">Utiliser ma position</button> <button type="button" id="wxd" class="link">Revenir à Marseille</button><div id="wxr"></div><div id="wxe" class="err" role="alert"></div>';
   modal.open(true);
   const go = async () => {
     const q = $('#wxq').value.trim(); if (q.length < 2) return;
@@ -2133,6 +2193,7 @@ function wxPlaceModal() {
   $('#wxq').onkeydown = (e) => { if (e.key === 'Enter') go(); };
   $('#wxr').onclick = (e) => { const b = e.target.closest('[data-k]'), x = b && wxFound[+b.dataset.k]; if (x) wxSetPlace({ name: x.name, lat: x.latitude, lon: x.longitude }); };
   $('#wxd').onclick = () => wxSetPlace(WX_PLACE);
+    $('#wxg').onclick = () => wxSetPlace({ ...WX_PLACE, auto: true });
   $('#wxq').focus();
 }
 function syncSport() { $('#sport').setAttribute('aria-pressed', S.sport); $('#sport').title = S.sport ? 'Mode Sportif activé' : 'Mode Sportif'; }
