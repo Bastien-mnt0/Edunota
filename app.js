@@ -634,7 +634,7 @@ function chart(pts, pred = [], o = {}) {
   const small = !!o.small, W = small ? 220 : 720, H = small ? 64 : 240, P = small ? { l: 4, r: 4, t: 6, b: 6 } : { l: 8, r: 60, t: 14, b: 22 };
   const all = pts.concat(pred), n = all.length;
   let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo || 1) * 0.2;
-  lo = Math.max(0, lo - pad); hi = Math.min(20, hi + pad); if (hi - lo < 1) { lo = Math.max(0, lo - 0.5); hi = lo + 1; }
+  lo = Math.max(0, lo - pad); hi = Math.min(20, hi + pad); if (hi - lo < 1) { const mid = (lo + hi) / 2; lo = Math.max(0, mid - 0.5); hi = lo + 1; if (hi > 20) { hi = 20; lo = 19; } }
   const X = (i) => P.l + (n < 2 ? (W - P.l - P.r) / 2 : (i / (n - 1)) * (W - P.l - P.r)), Y = (v) => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b);
   const last = pts.length - 1, c = pts[last] >= pts[0] ? 'var(--good)' : 'var(--bad)', id = 'g' + ++gid, mono = 'font-family="ui-monospace,monospace"';
   const line = pts.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');

@@ -3,6 +3,8 @@
    Aucun mot de passe n'est conservé : seul le jeton de reconnexion fourni par Pronote peut l'être, et uniquement si l'utilisateur le demande. */
 (() => {
   const RELAY = ['localhost', '127.0.0.1'].includes(location.hostname) ? '' : 'https://edunota-relay.onrender.com'; // en local : server.js (même adresse) ; en ligne : relais
+  // Réveille le relais (offre gratuite : il s'endort après inactivité) dès l'arrivée sur la page, pendant que l'élève saisit ses informations.
+  try { fetch(RELAY + '/healthz', { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(() => {}); } catch {}
   const KEEP = 'pn-refresh', DEVICE = 'pn-device', SID = 'pn-sid', RES = 'pn-res';
   const jget = (st, k) => { try { const v = st.getItem(k); return v == null ? null : JSON.parse(v); } catch { return null; } };
   const jset = (st, k, v) => { try { st.setItem(k, JSON.stringify(v)); } catch {} };

@@ -265,8 +265,9 @@ main:focus{outline:none}
 .hwi .hwbar button[aria-pressed=true]{background:var(--accent);color:#0b0e11;border-color:var(--accent)}
 .lvl{display:inline-block;min-width:2.2em;text-align:center;padding:1px 6px;border-radius:6px;background:var(--p2);border:1px solid var(--line);font-weight:700;font-size:.8rem;margin-right:6px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.meal{margin:6px 0 0}
-.meal b{display:inline-block;min-width:7.5em;color:var(--mute);font-weight:600}
+.meal{margin:6px 0 0;display:grid;grid-template-columns:10em 1fr;gap:0 12px;align-items:baseline}
+.meal b{color:var(--mute);font-weight:600;overflow-wrap:anywhere}
+@media(max-width:440px){.meal{grid-template-columns:1fr;gap:0}}
 .msgl{cursor:pointer}
 .msgl.unread b{color:var(--accent-t)}
 .replybox{margin-top:12px}

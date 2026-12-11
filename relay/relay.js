@@ -3,6 +3,7 @@
 // Sans état : les cookies font l'aller-retour avec le navigateur. À placer derrière un proxy HTTPS (Caddy, nginx) : voir relay/README.md.
 const http = require('http');
 const pronote = require('./pronote.js');
+process.on('uncaughtException', (e) => console.error('Relais : exception non gérée ->', (e && e.name) || 'Error'));
 
 const PORT = process.env.PORT || 8787;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -99,6 +100,7 @@ const readJson = async (req) => { const c = []; let n = 0; for await (const b of
 http.createServer(async (req, res) => {
   const cors = { 'Access-Control-Allow-Origin': ALLOWED, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Ed-Auth', 'Access-Control-Expose-Headers': 'X-Token', Vary: 'Origin', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
   const reply = (body, status = 200) => { res.writeHead(status, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+  if (req.method === 'GET' && req.url.split('?')[0] === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); return res.end('ok'); } // réveille le relais (offre gratuite) dès l'arrivée sur le site
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
   if (!ALLOWED || req.headers.origin !== ALLOWED) return reply({ error: 'origine refusée' }, 403);
   const ip = (TRUST_PROXY && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress || 'inconnu';

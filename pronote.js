@@ -15,6 +15,8 @@
   const longDate = (s) => parse(s).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const shortDate = (s) => parse(s).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   const hhmm = (s) => s.slice(11, 16);
+  // Pronote écrit « NOM Prénom » (ou « Prénom NOM ») : le prénom est le premier mot qui n'est pas tout en majuscules ; à défaut, le deuxième mot.
+  const firstName = (full) => { const w = String(full || '').trim().split(/\s+/).filter(Boolean); return w.find((x) => x !== x.toUpperCase() || !/\p{L}/u.test(x)) || w[1] || w[0] || ''; };
   const hue = (s) => { let h = 0; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
   const textOf = (html) => new DOMParser().parseFromString(String(html || '').replace(/<\s*br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|tr|h[1-6])>/gi, '\n'), 'text/html').body.textContent.replace(/\n{3,}/g, '\n\n').trim();
   const inkOn = (bg) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(bg).trim()); if (!m) return '#fff'; const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#111' : '#fff'; };
@@ -49,25 +51,39 @@
   modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('.mclose')) closeModal(); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 
-  /* ---------- Pièces jointes ---------- */
-  const FILES = new Map(); let fseq = 0;
-  const MIME = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', txt: 'text/plain' };
+  /* ---------- Pièces jointes : aperçu intégré (PDF, images) comme dans l'environnement École Directe, ou téléchargement ---------- */
+  const FILES = new Map(), BLOBS = new Map(); let fseq = 0;
+  const MIME = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+  const extOf = (n) => ((/\.([a-z0-9]{1,5})$/i.exec(n) || [])[1] || '').toLowerCase();
   const filesHtml = (list) => !list || !list.length ? '' : `<div class="pjs">${list.map((a) => {
     if (a.k === 0) return /^https?:\/\//i.test(a.u) ? `<div class="pj"><span class="pjn">${esc(a.n)}</span><span class="pja"><a class="pjb" href="${esc(a.u)}" target="_blank" rel="noopener noreferrer">Ouvrir le lien</a></span></div>` : '';
-    const k = 'f' + ++fseq; FILES.set(k, a);
-    return `<div class="pj"><span class="pjn">${esc(a.n)}${a.role ? ` <span class="tag">${esc(a.role)}</span>` : ''}</span><span class="pja"><button class="pjb" data-f="${k}" data-act="open">Ouvrir</button><button class="pjb" data-f="${k}" data-act="dl" >Télécharger</button></span><span class="pjm mute"></span></div>`;
+    const k = 'f' + ++fseq, e = extOf(a.n); FILES.set(k, a);
+    return `<div class="pj"><span class="pjn">${esc(a.n)}${a.role ? ` <span class="tag">${esc(a.role)}</span>` : ''}</span><span class="tag">${esc((e || 'fichier').toUpperCase())}</span><span class="pja">${MIME[e] && !PN.demo ? `<button type="button" class="pjb" data-f="${k}" data-act="view">Aperçu</button>` : ''}<button type="button" class="pjb" data-f="${k}" data-act="dl">Télécharger</button></span><div class="pjm err" role="alert"></div><div class="pjv"></div></div>`;
   }).join('')}</div>`;
+  // Le fichier est identifié d'après son contenu (et non l'en-tête, parfois faux) ; il est gardé en mémoire pour ne pas être redemandé.
+  async function fileBlob(a) {
+    const hit = BLOBS.get(a.u); if (hit) return hit;
+    const raw = await PN.file(a), head = String.fromCharCode(...new Uint8Array(await raw.slice(0, 16).arrayBuffer()));
+    if (!raw.size) throw new Error('Fichier indisponible');
+    const sniff = head.startsWith('%PDF') ? 'pdf' : head.startsWith('\x89PNG') ? 'png' : head.startsWith('\xff\xd8\xff') ? 'jpg' : head.startsWith('GIF8') ? 'gif' : head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP' ? 'webp' : '';
+    if (!sniff && /^\s*(<!doctype|<html|<head|<body)/i.test(head)) throw new Error('Fichier indisponible');
+    const kind = sniff || extOf(a.n), type = PN.demo ? 'text/plain' : MIME[kind] || 'application/octet-stream';
+    const f = { url: URL.createObjectURL(new Blob([raw], { type })), type }; BLOBS.set(a.u, f); return f;
+  }
   async function fileAct(btn) {
-    const a = FILES.get(btn.dataset.f), box = btn.closest('.pj'), msg = box.querySelector('.pjm');
-    const ext = ((/\.([a-z0-9]{1,5})$/i.exec(a.n) || [])[1] || '').toLowerCase(), type = PN.demo ? 'text/plain' : MIME[ext];
-    const w = btn.dataset.act === 'open' && type ? window.open('', '_blank') : null;
-    box.querySelectorAll('button').forEach((b) => (b.disabled = true)); msg.textContent = 'Téléchargement…';
+    const a = FILES.get(btn.dataset.f), box = btn.closest('.pj'), msg = box.querySelector('.pjm'), pv = box.querySelector('.pjv'), label = btn.textContent;
+    msg.textContent = '';
+    if (btn.dataset.act === 'view' && pv.firstChild) { pv.innerHTML = ''; btn.textContent = 'Aperçu'; return; }
+    btn.disabled = true; btn.textContent = 'Chargement…';
     try {
-      const blob = new Blob([await PN.file(a)], { type: type || 'application/octet-stream' }), url = URL.createObjectURL(blob);
-      if (w) w.location = url; else { const l = document.createElement('a'); l.href = url; l.download = a.n.replace(/[\\/:*?"<>|]/g, '_'); document.body.append(l); l.click(); l.remove(); }
-      setTimeout(() => URL.revokeObjectURL(url), 60e3); msg.textContent = '';
-    } catch (e) { if (w) w.close(); msg.textContent = e.message; }
-    finally { box.querySelectorAll('button').forEach((b) => (b.disabled = false)); }
+      const f = await fileBlob(a);
+      if (btn.dataset.act === 'dl') {
+        const l = Object.assign(document.createElement('a'), { href: f.url, download: a.n.replace(/[\\/:*?"<>|]/g, '_'), rel: 'noopener' }); l.style.display = 'none'; document.body.append(l); l.click(); setTimeout(() => l.remove(), 1000); btn.textContent = label;
+      } else if (f.type.startsWith('image/')) { pv.innerHTML = `<img src="${f.url}" alt="${esc(a.n)}">`; btn.textContent = 'Masquer'; }
+      else if (f.type === 'application/pdf') { pv.innerHTML = `<iframe src="${f.url}" title="${esc(a.n)}"></iframe>`; btn.textContent = 'Masquer'; }
+      else { btn.textContent = label; msg.textContent = 'Aperçu non disponible pour ce format : télécharge le fichier.'; }
+    } catch (e) { btn.textContent = label; msg.textContent = e.message || 'Fichier indisponible'; }
+    btn.disabled = false;
   }
 
   /* ---------- Outils d'affichage ---------- */
@@ -96,7 +112,7 @@
     const small = !!o.small, W = small ? 220 : 720, H = small ? 64 : 240, P = small ? { l: 4, r: 4, t: 6, b: 6 } : { l: 8, r: 60, t: 14, b: 22 };
     const all = pts.concat(pred), n = all.length;
     let lo = Math.min(...all), hi = Math.max(...all); const gap = (hi - lo || 1) * 0.2;
-    lo = Math.max(0, lo - gap); hi = Math.min(20, hi + gap); if (hi - lo < 1) { lo = Math.max(0, lo - 0.5); hi = lo + 1; }
+    lo = Math.max(0, lo - gap); hi = Math.min(20, hi + gap); if (hi - lo < 1) { const mid = (lo + hi) / 2; lo = Math.max(0, mid - 0.5); hi = lo + 1; if (hi > 20) { hi = 20; lo = 19; } }
     const X = (i) => P.l + (n < 2 ? (W - P.l - P.r) / 2 : (i / (n - 1)) * (W - P.l - P.r)), Y = (v) => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b);
     const last = pts.length - 1, c = pts[last] >= pts[0] ? 'var(--good)' : 'var(--bad)', id = 'g' + ++gid, mono = 'font-family="ui-monospace,monospace"';
     const line = pts.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
@@ -122,37 +138,67 @@
 
   /* ---------- Accueil ---------- */
   async function loadHome() {
-    const today = new Date(), day = nextSchoolDay(today), dk = iso(day), isToday = dk === iso(today), tk = iso(today);
-    const ask = (code, fn) => (has(code) ? fn().then((v) => ({ ok: true, v }), () => ({ ok: false })) : Promise.resolve({ ok: false, off: true }));
-    const gp = perOf(198, 'g');
-    const [ov, tt, hw, ms, nw] = await Promise.all([ask(198, () => PN.call('overview', { period: gp })), ask(16, () => PN.call('timetable', { date: iso(mondayOf(day)) })), ask(88, () => PN.call('assignments', { from: tk, to: iso(addDays(today, 21)) })), ask(131, () => PN.call('discussions', {}, 20e3)), ask(8, () => PN.call('news'))]);
-    const off = (r, t) => (r.off ? '' : `<p class="mute">${t} indisponible.</p>`);
-    const o = ov.ok ? ov.v : null, g = o && o.avg && o.avg.k === 0 ? o.avg.p : null, cls = o && o.cls && o.cls.k === 0 ? o.cls.p : null;
-    const tasks = hw.ok ? hw.v.filter((a) => !a.done).sort((a, b) => a.due.localeCompare(b.due)) : [];
-    const test = tt.ok ? tt.v.classes.filter((c) => c.test && c.end > new Date().toISOString().slice(0, 16)).sort((a, b) => a.start.localeCompare(b.start))[0] : null;
-    const courses = tt.ok ? tt.v.classes.filter((c) => c.start.slice(0, 10) === dk) : [];
-    S.cl = courses;
-    const cHtml = courses.map((c, i) => `<div class="hc ${c.canceled ? 'off' : ''} ${stCls(c)}" role="button" tabindex="0" data-c="${i}" style="border-left-color:${c.canceled ? 'var(--mute)' : inkOn(c.color) === '#fff' && c.color ? esc(c.color) : 'var(--accent)'}"><span class="num">${esc(hhmm(c.start))} - ${esc(hhmm(c.end))}</span><span><b>${esc(c.subject)}</b>${tagOf(c)}<br><span class="mute">${esc(c.teachers.join(', '))}${c.rooms.length ? ' · ' + esc(c.rooms.join(', ')) : ''}${c.notes ? '<br>' + esc(c.notes) : ''}</span></span></div>`).join('') || (tt.ok ? '<p class="mute">Aucun cours.</p>' : off(tt, 'Emploi du temps'));
-    const wHtml = tasks.slice(0, 5).map((a) => `<div class="hrow"><span><b>${esc(a.subject)}</b><br><span class="mute">pour ${esc(longDate(a.due))} · ${esc(short(textOf(a.desc), 70))}</span></span></div>`).join('') || (hw.ok ? '<p>Aucun devoir à venir.</p>' : off(hw, 'Cahier de texte'));
-    S.gl = o ? o.grades.slice().sort((a, b) => b.date.localeCompare(a.date)).filter((x) => gnum(x.v) != null).slice(0, 5) : [];
-    const lHtml = S.gl.map((x, i) => `<div class="hrow" role="button" tabindex="0" data-n="${i}" data-src="home" style="cursor:pointer"><span><b>${esc(x.subject)}</b><br><span class="mute">${esc(x.comment)} · ${esc(longDate(x.date))}</span></span><span class="num" style="color:${color(on20(x.v, x.of))}">${fmt(x.v.p)}/${fmt(gnum(x.of) || 20, 0)}</span></div>`).join('') || (ov.ok ? '<p class="mute">Aucune note pour l\'instant.</p>' : off(ov, 'Notes'));
-    const unread = ms.ok ? ms.v.items.reduce((n, x) => n + (x.unread || 0), 0) : 0;
-    const mHtml = ms.ok ? ms.v.items.slice(0, 5).map((x) => `<div class="hrow"><span><b>${esc(x.subject)}</b>${x.unread ? '<span class="tag">non lu</span>' : ''}<br><span class="mute">${esc(x.from)} · ${esc(longDate(x.date))}</span></span></div>`).join('') || '<p class="mute">Aucun message.</p>' : off(ms, 'Messagerie');
-    const nHtml = nw.ok ? nw.v.filter((x) => !x.end || x.end >= tk).slice(0, 3).map((x) => `<div class="hrow"><span><b>${esc(x.title)}</b>${x.read ? '' : '<span class="tag">nouveau</span>'}<br><span class="mute">${esc(x.author)} · ${esc(longDate(x.date))}</span></span></div>`).join('') || '<p class="mute">Aucune information.</p>' : off(nw, 'Informations');
-    const pts = o ? evoSeries(o) : [];
-    view(`<div class="hello"><h2>Bonjour ${esc((U().name || '').split(' ')[0])}</h2><div class="mute">${esc(longDate(tk))}</div></div>
-      <div class="kpis">${kpi('Moyenne générale', `<span style="color:${color(g)}">${fmt(g)}</span>`, g != null && cls != null ? delta(g - cls) + ' vs classe' : '')}
-        ${kpi('Classe', fmt(cls), '')}${kpi('Devoirs à faire', hw.ok ? tasks.length : '–', hw.ok ? (tasks.length ? 'à venir' : 'Aucun devoir') : '')}
-        ${kpi('Prochain contrôle', test ? esc(test.subject) : '–', test ? esc(longDate(test.start)) : 'Aucun contrôle signalé')}</div>
+    // Affichage progressif : la page apparaît tout de suite et chaque bloc se remplit dès que sa réponse arrive (Pronote traite les appels un par un).
+    const my = S.seq, today = new Date(), day = nextSchoolDay(today), dk = iso(day), isToday = dk === iso(today), tk = iso(today), gp = perOf(198, 'g');
+    const R = {}, wait = '<p class="mute">Chargement…</p>';
+    view(`<div class="hello"><h2>Bonjour ${esc(firstName(U().name))}</h2><div class="mute">${esc(longDate(tk))}</div></div>
+      <div class="kpis" id="hk"></div>
       <div class="hgrid">
-        <div class="panel"><h3>${isToday ? "Aujourd'hui" : 'Prochain jour de cours : ' + esc(longDate(dk))}</h3>${cHtml}${has(16) ? '<button class="link" data-go="edt">Emploi du temps →</button>' : ''}</div>
-        <div class="panel"><h3>À faire</h3>${wHtml}${has(88) ? '<button class="link" data-go="devoirs">Cahier de texte →</button>' : ''}</div>
-        <div class="panel"><h3>Dernières notes</h3>${lHtml}${has(198) ? '<button class="link" data-go="notes">Toutes les notes →</button>' : ''}</div>
-        <div class="panel"><h3>Messagerie${unread ? ` <span class="tag">${unread} non lu${unread > 1 ? 's' : ''}</span>` : ''}</h3>${mHtml}${has(131) ? '<button class="link" data-go="messages">Messagerie →</button>' : ''}</div>
-        <div class="panel"><h3>Informations</h3>${nHtml}${has(8) ? '<button class="link" data-go="infos">Informations →</button>' : ''}</div>
-        <div class="panel"><h3>Évolution de la moyenne</h3>${chart(pts, [], { label: 'Évolution de la moyenne' })}${has(198) ? '<button class="link" data-go="dash">Analyse et prévisions →</button>' : ''}</div>
+        <div class="panel"><h3>${isToday ? "Aujourd'hui" : 'Prochain jour de cours : ' + esc(longDate(dk))}</h3><div id="hc">${wait}</div>${has(16) ? '<button class="link" data-go="edt">Emploi du temps →</button>' : ''}</div>
+        <div class="panel"><h3>À faire</h3><div id="hw">${wait}</div>${has(88) ? '<button class="link" data-go="devoirs">Cahier de texte →</button>' : ''}</div>
+        <div class="panel"><h3>Dernières notes</h3><div id="hl">${wait}</div>${has(198) ? '<button class="link" data-go="notes">Toutes les notes →</button>' : ''}</div>
+        <div class="panel"><h3>Messagerie<span id="hu"></span></h3><div id="hm">${wait}</div>${has(131) ? '<button class="link" data-go="messages">Messagerie →</button>' : ''}</div>
+        <div class="panel"><h3>Informations</h3><div id="hn">${wait}</div>${has(8) ? '<button class="link" data-go="infos">Informations →</button>' : ''}</div>
+        <div class="panel"><h3>Évolution de la moyenne</h3><div id="he">${wait}</div>${has(198) ? '<button class="link" data-go="dash">Analyse et prévisions →</button>' : ''}</div>
       </div>`);
     wxMount('home');
+    const off = (r, t) => (r.off ? '' : `<p class="mute">${t} indisponible.</p>`), put = (id, html) => { if (my === S.seq && S.tab === 'home' && $('#' + id)) $('#' + id).innerHTML = html; };
+    const paint = {
+      k() {
+        const o = R.ov && R.ov.ok ? R.ov.v : null, g = o && o.avg && o.avg.k === 0 ? o.avg.p : null, cls = o && o.cls && o.cls.k === 0 ? o.cls.p : null, hw = R.hw, tt = R.tt;
+        const tasks = hw && hw.ok ? hw.v.filter((a) => !a.done) : [];
+        const test = tt && tt.ok ? tt.v.classes.filter((c) => c.test && c.end > new Date().toISOString().slice(0, 16)).sort((a, b) => a.start.localeCompare(b.start))[0] : null;
+        put('hk', kpi('Moyenne générale', R.ov ? `<span style="color:${color(g)}">${fmt(g)}</span>` : '…', g != null && cls != null ? delta(g - cls) + ' vs classe' : '')
+          + kpi('Classe', R.ov ? fmt(cls) : '…', '') + kpi('Devoirs à faire', hw ? (hw.ok ? tasks.length : '–') : '…', hw && hw.ok ? (tasks.length ? 'à venir' : 'Aucun devoir') : '')
+          + kpi('Prochain contrôle', tt ? (test ? esc(test.subject) : '–') : '…', tt ? (test ? esc(longDate(test.start)) : 'Aucun contrôle signalé') : ''));
+      },
+      tt() {
+        const tt = R.tt, courses = tt.ok ? tt.v.classes.filter((c) => c.start.slice(0, 10) === dk) : []; S.cl = courses;
+        put('hc', courses.map((c, i) => `<div class="hc ${c.canceled ? 'off' : ''} ${stCls(c)}" role="button" tabindex="0" data-c="${i}" style="border-left-color:${c.canceled ? 'var(--mute)' : inkOn(c.color) === '#fff' && c.color ? esc(c.color) : 'var(--accent)'}"><span class="num">${esc(hhmm(c.start))} - ${esc(hhmm(c.end))}</span><span><b>${esc(c.subject)}</b>${tagOf(c)}<br><span class="mute">${esc(c.teachers.join(', '))}${c.rooms.length ? ' · ' + esc(c.rooms.join(', ')) : ''}${c.notes ? '<br>' + esc(c.notes) : ''}</span></span></div>`).join('') || (tt.ok ? '<p class="mute">Aucun cours.</p>' : off(tt, 'Emploi du temps')));
+      },
+      hw() {
+        const hw = R.hw, tasks = hw.ok ? hw.v.filter((a) => !a.done).sort((a, b) => a.due.localeCompare(b.due)) : [];
+        put('hw', tasks.slice(0, 5).map((a) => `<div class="hrow"><span><b>${esc(a.subject)}</b><br><span class="mute">pour ${esc(longDate(a.due))} · ${esc(short(textOf(a.desc), 70))}</span></span></div>`).join('') || (hw.ok ? '<p>Aucun devoir à venir.</p>' : off(hw, 'Cahier de texte')));
+      },
+      ov() {
+        const ov = R.ov, o = ov.ok ? ov.v : null;
+        S.gl = o ? o.grades.slice().sort((a, b) => b.date.localeCompare(a.date)).filter((x) => gnum(x.v) != null).slice(0, 5) : [];
+        put('hl', S.gl.map((x, i) => `<div class="hrow" role="button" tabindex="0" data-n="${i}" data-src="home" style="cursor:pointer"><span><b>${esc(x.subject)}</b><br><span class="mute">${esc(x.comment)} · ${esc(longDate(x.date))}</span></span><span class="num" style="color:${color(on20(x.v, x.of))}">${fmt(x.v.p)}/${fmt(gnum(x.of) || 20, 0)}</span></div>`).join('') || (ov.ok ? '<p class="mute">Aucune note pour l\'instant.</p>' : off(ov, 'Notes')));
+        put('he', o ? chart(evoSeries(o), [], { label: 'Évolution de la moyenne' }) : off(ov, 'Notes'));
+      },
+      ms() {
+        const ms = R.ms, unread = ms.ok ? ms.v.items.reduce((n, x) => n + (x.unread || 0), 0) : 0;
+        put('hu', unread ? ` <span class="tag">${unread} non lu${unread > 1 ? 's' : ''}</span>` : '');
+        put('hm', ms.ok ? ms.v.items.slice(0, 5).map((x) => `<div class="hrow"><span><b>${esc(x.subject)}</b>${x.unread ? '<span class="tag">non lu</span>' : ''}<br><span class="mute">${esc(x.from)} · ${esc(longDate(x.date))}</span></span></div>`).join('') || '<p class="mute">Aucun message.</p>' : off(ms, 'Messagerie'));
+      },
+      nw() {
+        const nw = R.nw;
+        put('hn', nw.ok ? nw.v.filter((x) => !x.end || x.end >= tk).slice(0, 3).map((x) => `<div class="hrow"><span><b>${esc(x.title)}</b>${x.read ? '' : '<span class="tag">nouveau</span>'}<br><span class="mute">${esc(x.author)} · ${esc(longDate(x.date))}</span></span></div>`).join('') || '<p class="mute">Aucune information.</p>' : off(nw, 'Informations'));
+      },
+    };
+    const ask = (key, code, fn, parts) => {
+      if (!has(code)) { R[key] = { ok: false, off: true }; parts.forEach((p) => paint[p]()); return Promise.resolve(); }
+      return fn().then((v) => ({ ok: true, v }), () => ({ ok: false })).then((r) => { R[key] = r; parts.forEach((p) => paint[p]()); });
+    };
+    paint.k();
+    // Ordre de priorité : ce qui est affiché en haut d'abord (Pronote répond dans l'ordre de la file).
+    await Promise.all([
+      ask('tt', 16, () => PN.call('timetable', { date: iso(mondayOf(day)) }), ['tt', 'k']),
+      ask('hw', 88, () => PN.call('assignments', { from: tk, to: iso(addDays(today, 21)) }), ['hw', 'k']),
+      ask('ov', 198, () => PN.call('overview', { period: gp }), ['ov', 'k']),
+      ask('ms', 131, () => PN.call('discussions', {}, 20e3), ['ms']),
+      ask('nw', 8, () => PN.call('news'), ['nw']),
+    ]);
   }
   const short = (t, n) => (t.length > n ? t.slice(0, n) + '…' : t);
   const stCls = (c) => (c.canceled ? '' : /d[ée]plac/i.test(c.status) ? 'st-deplace' : /remplac|modifi|chang/i.test(c.status) ? 'st-remplace' : '');

@@ -35,3 +35,9 @@ Le module `pronote.js` ajoute Pronote au même relais, sans toucher aux routes �
 - Anti-SSRF : adresse d'établissement en `https` sur le port 443, nom de domaine uniquement (pas d'IP), résolution DNS refusée si elle mène à une adresse privée, une seule origine par session, redirections revalidées.
 - Limites : 10 connexions / 10 min par IP, 6 tentatives / 10 min par compte, 300 requêtes / min par IP.
 - Non pris en charge : connexion par ENT / CAS (Pawnote ne la gère pas). Le QR code reste la méthode qui marche même quand l'ENT est imposé.
+
+## Performances (Pronote)
+- Connexions HTTPS réutilisées (keep-alive) et réponses compressées (gzip) vers Pronote.
+- Cache par session (30 s à 10 min selon les données) et fusion des appels identiques simultanés : Pronote traite les requêtes d'une session une par une, chaque appel évité accélère les suivants.
+- `GET /healthz` : réveille le relais (le site l'appelle à l'ouverture de la page Pronote).
+- Journal : en cas de `TypeError`, la ligne `Pronote : /api/pn/data <opération> -> TypeError 500 <message> @ <fonctions>` indique la cause exacte (aucun contenu personnel).
