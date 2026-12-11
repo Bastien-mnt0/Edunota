@@ -5,6 +5,7 @@ const https = require('https');
 const dns = require('dns');
 const net = require('net');
 const crypto = require('crypto');
+<<<<<<< HEAD
 
 /* ---------- Pawnote 1.6.2 + correctif « challenge » de Pronote ≥ 2026.2.5 ----------
    Depuis le 2 septembre 2026, Pronote ≥ 2026.2.5 n'envoie plus le challenge d'authentification chiffré (un seul bloc brut, sans « alea »).
@@ -26,6 +27,9 @@ const loadPawnote = () => {
   return m.exports;
 };
 const P = loadPawnote();
+=======
+const P = require('pawnote');
+>>>>>>> c7173c3bb546e9df28a1e03206e1418da6932714
 
 const IDLE = 20 * 60e3, MAX_SESSIONS = 300, PER_IP = 4, MAX_RES = 16e6, MAX_JSON_OUT = 4e6;
 
@@ -70,11 +74,14 @@ const rawRequest = (url, { method = 'GET', headers = {}, body, maxBytes = MAX_RE
   if (body) req.write(body);
   req.end();
 });
+<<<<<<< HEAD
 // Pronote 2026.2 écrit « try{Start ({…});} catch (e)… » dans la page d'accueil mobile (mobile.eleve.html…), alors que Pawnote 1.6.2
 // cherche « Start(…)}catch » : le « ; » ajouté masque le marqueur, Pawnote ne trouve plus les paramètres de l'instance et lève
 // PageUnavailableError dès la première requête, pour le QR code comme pour les identifiants. On retire ce « ; » sur cette seule page.
 // Sans effet sur l'ancien format ; à retirer quand Pawnote saura lire la nouvelle page lui-même.
 const fixInstancePage = (url, text) => (/\/mobile\.[a-z]+\.html$/i.test(url.pathname) ? text.replace(/\)\s*;\s*\}\s*catch/, ')}catch') : text);
+=======
+>>>>>>> c7173c3bb546e9df28a1e03206e1418da6932714
 // Fetcher passé à Pawnote : une seule origine par session (celle de l'établissement), redirections revalidées.
 const makeFetcher = (allowedHosts) => {
   let origin = null;
@@ -87,7 +94,11 @@ const makeFetcher = (allowedHosts) => {
       const r = await rawRequest(url, { method, headers, body });
       const loc = r.headers.get('location');
       if (r.status >= 300 && r.status < 400 && loc && (req.redirect || 'follow') === 'follow') { url = new URL(loc, url); if (r.status !== 307 && r.status !== 308) { method = 'GET'; body = undefined; } continue; }
+<<<<<<< HEAD
       return { status: r.status, content: fixInstancePage(url, r.buf.toString('utf8')), headers: r.headers };
+=======
+      return { status: r.status, content: r.buf.toString('utf8'), headers: r.headers };
+>>>>>>> c7173c3bb546e9df28a1e03206e1418da6932714
     }
     throw new Error('trop de redirections');
   };
@@ -111,7 +122,11 @@ const explain = (e) => {
     case 'AccountDisabledError': return new Fail('Ce compte Pronote est désactivé.', 403);
     case 'SecurityError': return new Fail('Pronote demande de sécuriser ton compte (double authentification ou mot de passe à personnaliser). Fais-le depuis Pronote, puis reconnecte-toi.', 403, 'security');
     case 'AuthenticateError': return new Fail('Pronote a refusé la connexion : ' + String(e.message || '').slice(0, 200), 401);
+<<<<<<< HEAD
     case 'PageUnavailableError': return new Fail('Page Pronote illisible : vérifie le lien de ton établissement ; si le lien est bon, Pronote a peut-être changé son format (Pawnote à mettre à jour).', 502, 'url');
+=======
+    case 'PageUnavailableError': return new Fail('Adresse Pronote introuvable : vérifie le lien de ton établissement.', 502, 'url');
+>>>>>>> c7173c3bb546e9df28a1e03206e1418da6932714
     case 'BusyPageError': return new Fail('Pronote est momentanément indisponible.', 503);
     case 'ServerSideError': return new Fail('Pronote a répondu par une erreur : ' + String(e.message || '').slice(0, 200), 502);
     case 'DiscussionActionError': return new Fail('Tu ne peux pas répondre dans cette discussion.', 403);
@@ -281,10 +296,17 @@ async function handle(ctx) {
     return reply({ error: 'introuvable' }, 404);
   } catch (err) {
     const f = explain(err);
+<<<<<<< HEAD
     if (f.status >= 500 || f.code === 'url' || f.code === 'creds') console.error('Pronote :', pathname, '->', (err && err.name) || 'Error', f.status); // nom de l'erreur seulement : jamais d'identifiant ni de contenu
+=======
+>>>>>>> c7173c3bb546e9df28a1e03206e1418da6932714
     if (f.code === 'expired') { const sid = sidOf(b); if (sid) drop(sid); }
     return reply({ error: f.message, code: f.code }, f.status);
   }
 }
 
+<<<<<<< HEAD
 module.exports = { handle, _t: { P, fixInstancePage, isPrivateIp, schoolUrl, makeFetcher, sessions, explain, OPS, dateIn, wall, day } };
+=======
+module.exports = { handle, _t: { isPrivateIp, schoolUrl, makeFetcher, sessions, explain, OPS, dateIn, wall, day } };
+>>>>>>> c7173c3bb546e9df28a1e03206e1418da6932714
