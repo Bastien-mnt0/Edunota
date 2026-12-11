@@ -95,8 +95,19 @@ const okRoute = (p) => {
   return ROUTES.some((r) => r.test(name)) && /^[\w%=&.\-~!*'()]*$/.test(qs) && !qs.includes('..') && !/%2e%2e/i.test(qs);
 };
 
+// Pronote en local : mêmes routes /api/pn/* que le relais, via relay/pronote.js (Pawnote, installé avec : cd relay && npm ci).
+const hits = new Map();
+const limited = (ip, bucket, max, ms) => { const k = bucket + ':' + ip, now = Date.now(), a = (hits.get(k) || []).filter((t) => now - t < ms); a.push(now); hits.set(k, a); return a.length > max; };
+let pronote = null, pronoteErr = '';
+try { pronote = require('./relay/pronote.js'); } catch (e) { pronoteErr = e.code === 'MODULE_NOT_FOUND' ? 'Pronote en local : installe d\'abord la dépendance avec « cd relay && npm ci », puis relance node server.js.' : String(e.message || e); }
+
 http.createServer(async (req, res) => {
   try {
+    if (req.method === 'POST' && req.url.startsWith('/api/pn/')) {
+      const reply = (body, code = 200) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
+      if (!pronote) return reply({ error: pronoteErr }, 503);
+      return await pronote.handle({ pathname: req.url.split('?')[0], body: await readBody(req), ip: req.socket.remoteAddress || 'local', limited, reply, res, cors: { 'Cache-Control': 'no-store' } });
+    }
     if (req.method === 'POST' && req.url === '/api/gtk') {
       const r = await ed('/v3/login.awp?gtk=1', { method: 'GET' });
       return send(res, 200, { cookies: r.cookies });

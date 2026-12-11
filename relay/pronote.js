@@ -1,0 +1,290 @@
+'use strict';
+// EDUNOTA — module Pronote du relais. Pawnote (GPL-3.0-or-later) ne tourne que sur ce serveur : il n'est jamais envoyé au navigateur.
+// Sessions uniquement en mémoire (aucune écriture disque, aucun journal du contenu), supprimées à la déconnexion ou après 20 min d'inactivité.
+const https = require('https');
+const dns = require('dns');
+const net = require('net');
+const crypto = require('crypto');
+
+/* ---------- Pawnote 1.6.2 + correctif « challenge » de Pronote ≥ 2026.2.5 ----------
+   Depuis le 2 septembre 2026, Pronote ≥ 2026.2.5 n'envoie plus le challenge d'authentification chiffré (un seul bloc brut, sans « alea »).
+   Pawnote 1.6.2 (dernière version publiée) le déchiffre toujours : le déchiffrement échoue, Pawnote lève BadCredentialsError et la connexion
+   est refusée pour le QR code comme pour les identifiants, même avec de bonnes informations. Correctif identique à celui de pronotepy 2.15.7 :
+   sur ces serveurs, on chiffre directement la chaîne reçue ; sur les anciens serveurs, on garde l'ancien calcul (et on retombe sur le nouveau s'il échoue).
+   Le correctif est appliqué en mémoire au chargement (rien n'est modifié sur le disque) ; si Pawnote change, le relais refuse de démarrer plutôt que de se tromper. */
+const loadPawnote = () => {
+  const Module = require('module'), fs = require('fs'), path = require('path');
+  const file = require.resolve('pawnote'), src = fs.readFileSync(file, 'utf8');
+  const OLD = 'we=(e,s,t)=>{const n=i.default.util.createBuffer(e.information.aesIV);try{const e=i.default.util.decodeUtf8(J.decrypt(s.challenge,t,n)),a=new Array(e.length);for(let s=0;s<e.length;s+=1)s%2==0&&a.push(e.charAt(s));const r=i.default.util.encodeUtf8(a.join(""));return J.encrypt(r,t,n)}catch{throw new o}}';
+  const NEW = 'we=(e,s,t)=>{const n=i.default.util.createBuffer(e.information.aesIV),raw=()=>J.encrypt(i.default.util.encodeUtf8(String(s.challenge)),t,n);'
+    + 'if(!s.alea&&/^(?:[0-9a-f]{2}){16}$/i.test(String(s.challenge)))return raw();'
+    + 'try{const e=i.default.util.decodeUtf8(J.decrypt(s.challenge,t,n)),a=new Array(e.length);for(let s=0;s<e.length;s+=1)s%2==0&&a.push(e.charAt(s));const r=i.default.util.encodeUtf8(a.join(""));return J.encrypt(r,t,n)}catch{try{return raw()}catch{throw new o}}}';
+  if (!src.includes(OLD)) throw new Error('Pawnote : version inattendue, le correctif du challenge Pronote ne peut pas être appliqué (vérifie la version installée : 1.6.2).');
+  const m = new Module(file, module);
+  m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file));
+  m._compile(src.replace(OLD, NEW) + '\nexports.__solveChallenge=we;', file);
+  return m.exports;
+};
+const P = loadPawnote();
+
+const IDLE = 20 * 60e3, MAX_SESSIONS = 300, PER_IP = 4, MAX_RES = 16e6, MAX_JSON_OUT = 4e6;
+
+/* ---------- Réseau : https public uniquement, résolution DNS contrôlée (anti-SSRF) ---------- */
+const v4Private = (ip) => { const [a, b, c] = ip.split('.').map(Number); return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 0 && c === 0) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) || a >= 224; };
+const isPrivateIp = (ip) => {
+  if (net.isIPv4(ip)) return v4Private(ip);
+  if (!net.isIPv6(ip)) return true;
+  const l = ip.toLowerCase(), m = l.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (m) return v4Private(m[1]);
+  return l === '::' || l === '::1' || l.startsWith('::ffff:') || l.startsWith('64:ff9b') || l.startsWith('2001:db8') || /^f[cd]/.test(l) || /^fe[89ab]/.test(l) || l.startsWith('ff');
+};
+const schoolUrl = (raw) => {
+  let u; try { u = new URL(String(raw)); } catch { return null; }
+  const h = u.hostname.toLowerCase();
+  if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443') || h.length > 253 || net.isIP(h) || !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(h)) return null;
+  return u;
+};
+const safeLookup = (host, opts, cb) => {
+  if (typeof opts === 'function') { cb = opts; opts = {}; }
+  dns.lookup(host, { ...(typeof opts === 'object' ? opts : { family: opts }), all: true }, (err, list) => {
+    if (err) return cb(err);
+    if (!list.length || list.some((a) => isPrivateIp(a.address))) return cb(new Error('adresse refusée'));
+    if (opts && opts.all) return cb(null, list);
+    cb(null, list[0].address, list[0].family);
+  });
+};
+const rawRequest = (url, { method = 'GET', headers = {}, body, maxBytes = MAX_RES, timeout = 20e3 } = {}) => new Promise((ok, ko) => {
+  const req = https.request({ protocol: 'https:', hostname: url.hostname, port: 443, path: url.pathname + url.search, method, lookup: safeLookup, timeout,
+    headers: { 'Accept-Encoding': 'identity', ...headers, ...(body ? { 'Content-Length': Buffer.byteLength(body) } : {}) } }, (res) => {
+    const parts = []; let n = 0;
+    res.on('data', (c) => { n += c.length; if (n > maxBytes) return req.destroy(Object.assign(new Error('trop volumineux'), { big: true })); parts.push(c); });
+    res.on('end', () => {
+      const h = new Headers();
+      for (const [k, v] of Object.entries(res.headers)) { if (Array.isArray(v)) v.forEach((x) => h.append(k, x)); else if (v != null) h.set(k, String(v)); }
+      ok({ status: res.statusCode, headers: h, buf: Buffer.concat(parts) });
+    });
+    res.on('error', ko);
+  });
+  req.on('timeout', () => req.destroy(new Error('délai dépassé')));
+  req.on('error', ko);
+  if (body) req.write(body);
+  req.end();
+});
+// Pronote 2026.2 écrit « try{Start ({…});} catch (e)… » dans la page d'accueil mobile (mobile.eleve.html…), alors que Pawnote 1.6.2
+// cherche « Start(…)}catch » : le « ; » ajouté masque le marqueur, Pawnote ne trouve plus les paramètres de l'instance et lève
+// PageUnavailableError dès la première requête, pour le QR code comme pour les identifiants. On retire ce « ; » sur cette seule page.
+// Sans effet sur l'ancien format ; à retirer quand Pawnote saura lire la nouvelle page lui-même.
+const fixInstancePage = (url, text) => (/\/mobile\.[a-z]+\.html$/i.test(url.pathname) ? text.replace(/\)\s*;\s*\}\s*catch/, ')}catch') : text);
+// Fetcher passé à Pawnote : une seule origine par session (celle de l'établissement), redirections revalidées.
+const makeFetcher = (allowedHosts) => {
+  let origin = null;
+  return async (req) => {
+    let url = new URL(req.url.href || req.url), method = req.method || 'GET', body = req.content;
+    const headers = req.headers instanceof Headers ? Object.fromEntries(req.headers) : { ...(req.headers || {}) };
+    for (let hop = 0; hop < 6; hop++) {
+      if (!schoolUrl(url.href) || (allowedHosts && !allowedHosts.includes(url.hostname))) throw new Error('adresse refusée');
+      if (!origin) origin = url.origin; else if (url.origin !== origin) throw new Error('adresse refusée');
+      const r = await rawRequest(url, { method, headers, body });
+      const loc = r.headers.get('location');
+      if (r.status >= 300 && r.status < 400 && loc && (req.redirect || 'follow') === 'follow') { url = new URL(loc, url); if (r.status !== 307 && r.status !== 308) { method = 'GET'; body = undefined; } continue; }
+      return { status: r.status, content: fixInstancePage(url, r.buf.toString('utf8')), headers: r.headers };
+    }
+    throw new Error('trop de redirections');
+  };
+};
+
+/* ---------- Sessions en mémoire ---------- */
+const sessions = new Map();
+const drop = (sid) => { const e = sessions.get(sid); if (!e) return; try { P.clearPresenceInterval(e.s); } catch {} sessions.delete(sid); };
+setInterval(() => { const now = Date.now(); for (const [sid, e] of sessions) if (now - e.last > IDLE) drop(sid); }, 60e3).unref();
+
+/* ---------- Erreurs lisibles ---------- */
+class Fail extends Error { constructor(msg, status = 400, code) { super(msg); this.status = status; this.code = code; } }
+const explain = (e) => {
+  if (e instanceof Fail) return e;
+  switch (e && e.name) {
+    case 'BadCredentialsError': return new Fail('Identifiants incorrects, ou connexion par identifiants non autorisée par ton établissement (utilise alors le QR code).', 401, 'creds');
+    case 'SessionExpiredError': return new Fail('Session expirée : reconnecte-toi.', 401, 'expired');
+    case 'SuspendedIPError': return new Fail('Pronote a temporairement suspendu l\'adresse du relais EDUNOTA. Réessaie plus tard.', 429, 'ip');
+    case 'RateLimitedError': return new Fail('Trop de requêtes vers Pronote : réessaie dans un instant.', 429);
+    case 'AccessDeniedError': return new Fail('Pronote refuse l\'accès à cette information avec ton compte.', 403);
+    case 'AccountDisabledError': return new Fail('Ce compte Pronote est désactivé.', 403);
+    case 'SecurityError': return new Fail('Pronote demande de sécuriser ton compte (double authentification ou mot de passe à personnaliser). Fais-le depuis Pronote, puis reconnecte-toi.', 403, 'security');
+    case 'AuthenticateError': return new Fail('Pronote a refusé la connexion : ' + String(e.message || '').slice(0, 200), 401);
+    case 'PageUnavailableError': return new Fail('Page Pronote illisible : vérifie le lien de ton établissement ; si le lien est bon, Pronote a peut-être changé son format (Pawnote à mettre à jour).', 502, 'url');
+    case 'BusyPageError': return new Fail('Pronote est momentanément indisponible.', 503);
+    case 'ServerSideError': return new Fail('Pronote a répondu par une erreur : ' + String(e.message || '').slice(0, 200), 502);
+    case 'DiscussionActionError': return new Fail('Tu ne peux pas répondre dans cette discussion.', 403);
+  }
+  if (e && /adresse refusée|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|délai|EAI_AGAIN|redirections|volumineux/i.test(String(e.code || '') + ' ' + String(e.message || ''))) return new Fail('Pronote est injoignable : vérifie l\'adresse de ton établissement.', 502, 'url');
+  return new Fail('Erreur inattendue du relais Pronote.', 500);
+};
+
+/* ---------- Mise en forme (dates en heure locale du texte, sans fuseau) ---------- */
+const p2 = (n) => String(n).padStart(2, '0');
+const day = (d) => (d instanceof Date && !Number.isNaN(+d) ? `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}` : null);
+const wall = (d) => (d instanceof Date && !Number.isNaN(+d) ? `${day(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}` : null);
+const gv = (v) => (v ? { k: v.kind, p: Number.isFinite(v.points) ? v.points : null } : null);
+const att = (a) => ({ n: a.name, k: a.kind, u: a.url, id: a.id });
+const dateIn = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s)); if (!m) throw new Fail('Date invalide'); const d = new Date(+m[1], +m[2] - 1, +m[3]); if (Number.isNaN(+d)) throw new Fail('Date invalide'); return d; };
+const sec = (e, loc) => { const t = e.s.userResource.tabs && e.s.userResource.tabs.get(loc); return t || null; };
+const periodsOf = (r) => { const o = {}; if (r.tabs) for (const [loc, t] of r.tabs) o[loc] = { def: t.defaultPeriod ? t.defaultPeriod.id : null, list: t.periods.map((p) => ({ id: p.id, name: p.name, start: day(p.startDate), end: day(p.endDate) })) }; return o; };
+const userInfo = (e) => {
+  const s = e.s, u = s.user, r = s.userResource;
+  return { name: u.name, kind: s.information.accountKind, resources: u.resources.map((x, i) => ({ i, id: x.id, name: x.name, cls: x.className || '', school: x.establishmentName || '' })), res: u.resources.indexOf(r),
+    school: r.establishmentName || '', cls: r.className || '', tabs: u.authorizations.tabs, can: { discuss: u.authorizations.canDiscuss, read: u.authorizations.canReadDiscussions }, periods: periodsOf(r),
+    year: { start: day(s.instance.firstDate), end: day(s.instance.lastDate), firstMonday: day(s.instance.firstMonday) } };
+};
+const period = (e, loc, id) => { const t = sec(e, loc); const p = t && t.periods.find((x) => x.id === String(id)); if (!p) throw new Fail('Période inconnue'); return p; };
+
+const OPS = {
+  async overview(e, b) {
+    const o = await P.gradesOverview(e.s, period(e, P.TabLocation.Grades, b.period));
+    return { avg: gv(o.overallAverage), cls: gv(o.classAverage),
+      subjects: o.subjectsAverages.map((x) => ({ id: x.subject.id, name: x.subject.name, color: x.backgroundColor, me: gv(x.student), cls: gv(x.class_average), min: gv(x.min), max: gv(x.max), outOf: gv(x.outOf) })),
+      grades: o.grades.map((g) => ({ id: g.id, subject: g.subject.name, sid: g.subject.id, date: day(g.date), v: gv(g.value), of: gv(g.outOf), coef: g.coefficient, avg: gv(g.average), min: gv(g.min), max: gv(g.max), comment: g.comment || '', note: g.commentaireSurNote || '', bonus: g.isBonus, opt: g.isOptional, on20: g.isOutOf20, files: [g.subjectFile, g.correctionFile].filter(Boolean).map((a, i) => ({ ...att(a), role: i === 0 && g.subjectFile ? 'sujet' : 'corrigé' })) })) };
+  },
+  async evaluations(e, b) {
+    const l = await P.evaluations(e.s, period(e, P.TabLocation.Evaluations, b.period));
+    return l.map((x) => ({ id: x.id, name: x.name, teacher: x.teacher, coef: x.coefficient, desc: x.description, subject: x.subject.name, date: day(x.date), levels: x.levels, skills: x.skills.map((k) => ({ level: k.level, ab: k.abbreviation, domain: k.domainName, item: k.itemName || '', pillar: k.pillarName, coef: k.coefficient })) }));
+  },
+  async timetable(e, b) {
+    const d = dateIn(b.date), wk = P.translateToWeekNumber(d, e.s.instance.firstMonday);
+    const t = await P.timetableFromWeek(e.s, wk);
+    P.parseTimetable(e.s, t, { withCanceledClasses: true, withSuperposedCanceledClasses: true, withPlannedClasses: true });
+    return { week: wk, classes: t.classes.map((c) => ({ id: c.id, is: c.is, start: wall(c.startDate), end: wall(c.endDate), color: c.backgroundColor || '', notes: c.notes || '',
+      subject: c.is === 'lesson' ? (c.subject ? c.subject.name : '') : c.title || '', teachers: c.teacherNames || [], rooms: c.classrooms || [], groups: c.groupNames || [], status: c.status || '', canceled: !!c.canceled, exempted: !!c.exempted, test: !!c.test, virtual: c.virtualClassrooms || [], with: c.attendants || [] })) };
+  },
+  async assignments(e, b) {
+    const l = await P.assignmentsFromIntervals(e.s, dateIn(b.from), dateIn(b.to));
+    return l.map((a) => ({ id: a.id, subject: a.subject.name, desc: a.description, color: a.backgroundColor, done: a.done, due: day(a.deadline), files: a.attachments.map(att), diff: a.difficulty, len: a.length || 0, ret: a.return ? { kind: a.return.kind, up: a.return.uploaded ? att(a.return.uploaded) : null } : null }));
+  },
+  async done(e, b) { if (typeof b.id !== 'string' || typeof b.done !== 'boolean') throw new Fail('Requête invalide'); await P.assignmentStatus(e.s, b.id, b.done); return { ok: true }; },
+  async resources(e, b) {
+    const l = await P.resourcesFromIntervals(e.s, dateIn(b.from), dateIn(b.to));
+    return l.map((r) => ({ id: r.id, start: wall(r.startDate), end: wall(r.endDate), subject: r.subject.name, teachers: r.teachers, groups: r.groups, color: r.backgroundColor, due: day(r.assignmentDeadline), contents: r.contents.map((c) => ({ title: c.title, desc: c.description, cat: c.categoryText, files: c.files.map(att) })) }));
+  },
+  async notebook(e, b) {
+    const n = await P.notebook(e.s, period(e, P.TabLocation.Notebook, b.period));
+    return {
+      absences: n.absences.map((a) => ({ id: a.id, from: wall(a.startDate), to: wall(a.endDate), ok: a.justified, open: a.opened, d: a.daysMissed, h: a.hoursMissed, m: a.minutesMissed, toJustify: a.shouldParentsJustify, fixed: a.administrativelyFixed, reason: a.isReasonUnknown ? '' : a.reason || '' })),
+      delays: n.delays.map((a) => ({ id: a.id, date: wall(a.date), min: a.minutes, ok: a.justified, why: a.justification || '', toJustify: a.shouldParentsJustify, fixed: a.administrativelyFixed, reason: a.isReasonUnknown ? '' : a.reason || '' })),
+      punishments: n.punishments.map((a) => ({ id: a.id, title: a.title, reasons: a.reasons, giver: a.giver, date: day(a.dateGiven), min: a.durationMinutes, work: a.workToDo, circ: a.circumstances, excl: a.exclusion, files: [...a.workToDoDocuments, ...a.circumstancesDocuments].map(att) })),
+      observations: n.observations.map((a) => ({ id: a.id, date: day(a.date), name: a.name, kind: a.kind, subject: a.subject ? a.subject.name : '', reason: a.reason || '', open: a.opened })),
+      measures: n.precautionaryMeasures.map((a) => ({ id: a.id, title: a.title, comments: a.comments || '', reasons: a.reasons, from: day(a.startDate), to: day(a.endDate), giver: a.giver })),
+    };
+  },
+  async discussions(e) {
+    const d = await P.discussions(e.s, e.cache);
+    e.disc = new Map(d.items.map((x) => [x.participantsMessageID, x]));
+    return { folders: d.folders.map((f) => ({ id: f.id, name: f.name, kind: f.kind })), items: d.items.map((x) => ({ id: x.participantsMessageID, subject: x.subject, from: x.creator || '', to: x.recipientName || '', date: day(x.date), n: x.numberOfMessages, unread: x.numberOfMessagesUnread, closed: x.closed, folders: x.folders.map((f) => f.id) })) };
+  },
+  async messages(e, b) {
+    const d = e.disc && e.disc.get(String(b.id)); if (!d) throw new Fail('Conversation introuvable : recharge la liste.', 404);
+    const m = await P.discussionMessages(e.s, d, d.numberOfMessagesUnread > 0);
+    return { canReply: m.sendAction !== undefined, messages: m.sents.map((x) => ({ id: x.id, html: x.content, date: wall(x.creationDate), from: x.author ? x.author.name : 'Moi', to: x.receiver ? x.receiver.name : '', files: x.files.map(att) })) };
+  },
+  async reply(e, b) {
+    const d = e.disc && e.disc.get(String(b.id)); if (!d) throw new Fail('Conversation introuvable : recharge la liste.', 404);
+    const text = typeof b.text === 'string' ? b.text.trim() : ''; if (!text || text.length > 5000) throw new Fail('Message vide ou trop long (5000 caractères maximum).');
+    if (!d.messages) await P.discussionMessages(e.s, d, false);
+    await P.discussionSendMessage(e.s, d, text, false);
+    return { ok: true };
+  },
+  async menus(e, b) {
+    const m = await P.menus(e.s, dateIn(b.date));
+    const meal = (x) => x && Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'name').map(([k, v]) => [k, v.map((f) => ({ n: f.name, a: f.allergens.map((y) => y.name), l: f.labels.map((y) => y.name) }))]));
+    return { days: m.days.map((d) => ({ date: day(d.date), lunch: meal(d.lunch), dinner: meal(d.dinner) })) };
+  },
+  async news(e) {
+    const n = await P.news(e.s);
+    return n.items.filter((x) => x.is === 'information').map((x) => ({ id: x.id, title: x.title || '', cat: x.category ? x.category.name : '', date: day(x.creationDate), start: day(x.startDate), end: day(x.endDate), author: x.author || '', read: x.read, html: x.content || '', files: (x.attachments || []).map(att) }));
+  },
+};
+
+/* ---------- Routes ---------- */
+const sidOf = (b) => (typeof b.sid === 'string' && /^[\w-]{20,64}$/.test(b.sid) ? b.sid : null);
+const getSession = (b, ip) => { const sid = sidOf(b), e = sid && sessions.get(sid); if (!e || e.ip !== ip) throw new Fail('Session expirée : reconnecte-toi.', 401, 'expired'); e.last = Date.now(); return e; };
+
+async function doLogin(b, ip, limited) {
+  const mode = b.mode, base = schoolUrl(b.url);
+  const kind = b.kind === P.AccountKind.PARENT ? P.AccountKind.PARENT : P.AccountKind.STUDENT;
+  if (!['credentials', 'token', 'qr'].includes(mode)) throw new Fail('Méthode de connexion inconnue');
+  if (typeof b.deviceUUID !== 'string' || !/^[0-9a-f-]{36}$/i.test(b.deviceUUID)) throw new Fail('Appareil invalide');
+  let qr = null, url = base && base.href;
+  if (mode === 'qr') {
+    const q = b.qr; if (!q || typeof q.jeton !== 'string' || typeof q.login !== 'string' || typeof q.url !== 'string' || q.jeton.length > 2048 || q.login.length > 2048 || !/^\d{4}$/.test(String(b.pin))) throw new Fail('QR code ou code PIN invalide');
+    const qu = schoolUrl(q.url); if (!qu) throw new Fail('QR code invalide', 400, 'url');
+    qr = { jeton: q.jeton, login: q.login, url: qu.href }; url = qu.href;
+  } else {
+    if (!base) throw new Fail('Adresse Pronote invalide : elle doit commencer par https:// et être celle de ton établissement.', 400, 'url');
+    const u = String(b.username || '');
+    if (!u || u.length > 128 || (mode === 'credentials' && (typeof b.password !== 'string' || !b.password || b.password.length > 256)) || (mode === 'token' && (typeof b.token !== 'string' || !b.token || b.token.length > 4096))) throw new Fail('Identifiant ou mot de passe manquant');
+    if (limited(base.hostname + '|' + u.toLowerCase(), 'pnuser', 6, 600e3)) throw new Fail('Trop de tentatives pour ce compte : réessaie dans quelques minutes.', 429);
+  }
+  const mine = [...sessions].filter(([, e]) => e.ip === ip).sort((x, y) => x[1].last - y[1].last);
+  while (mine.length >= PER_IP) drop(mine.shift()[0]);
+  while (sessions.size >= MAX_SESSIONS) drop(sessions.keys().next().value);
+  const s = P.createSessionHandle(makeFetcher());
+  let r;
+  try {
+    if (mode === 'credentials') r = await P.loginCredentials(s, { url, kind, username: String(b.username), password: b.password, deviceUUID: b.deviceUUID });
+    else if (mode === 'token') r = await P.loginToken(s, { url, kind, username: String(b.username), token: b.token, deviceUUID: b.deviceUUID });
+    else r = await P.loginQrCode(s, { deviceUUID: b.deviceUUID, pin: String(b.pin), qr });
+  } catch (err) { throw explain(err); }
+  const sid = crypto.randomBytes(24).toString('base64url');
+  P.startPresenceInterval(s);
+  const e = { s, ip, last: Date.now(), cache: { _: [] }, disc: null };
+  sessions.set(sid, e);
+  return { sid, refresh: { url: r.url, username: r.username, token: r.token, kind: r.kind }, user: userInfo(e) };
+}
+
+// ctx : { pathname, body (JSON déjà lu), ip, limited, reply, res, cors }
+async function handle(ctx) {
+  const { pathname, body: b, ip, limited, reply } = ctx;
+  try {
+    if (pathname === '/api/pn/login') {
+      if (limited(ip, 'pnlogin', 10, 600e3)) return reply({ error: 'Trop de tentatives de connexion : réessaie dans quelques minutes.' }, 429);
+      return reply(await doLogin(b, ip, limited));
+    }
+    if (limited(ip, 'pn', 300, 60e3)) return reply({ error: 'Trop de requêtes : réessaie dans un instant.' }, 429);
+    if (pathname === '/api/pn/instance') {
+      const u = schoolUrl(b.url); if (!u) throw new Fail('Adresse Pronote invalide : elle doit commencer par https:// et être celle de ton établissement.', 400, 'url');
+      let i; try { i = await P.instance(u.href, makeFetcher()); } catch (err) { throw explain(err.name === 'SyntaxError' ? Object.assign(new Error('x'), { name: 'PageUnavailableError' }) : err); }
+      return reply({ name: i.name, accounts: i.accounts.map((a) => a.name), cas: !!i.casURL });
+    }
+    if (pathname === '/api/pn/geo') {
+      const lat = Number(b.lat), lon = Number(b.lon); if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new Fail('Position invalide');
+      const l = await P.geolocation({ latitude: lat, longitude: lon }, makeFetcher(['www.index-education.com'])).catch((err) => { throw explain(err); });
+      return reply({ schools: l.slice(0, 12).map((x) => ({ name: x.name, url: x.url, postal: x.postalCode, km: Math.round(x.distance / 100) / 10 })) });
+    }
+    if (pathname === '/api/pn/logout') { const sid = sidOf(b), e = sid && sessions.get(sid); if (e && e.ip === ip) drop(sid); return reply({ ok: true }); }
+    if (!['/api/pn/use', '/api/pn/data', '/api/pn/file'].includes(pathname)) return reply({ error: 'introuvable' }, 404);
+    const e = getSession(b, ip);
+    if (pathname === '/api/pn/use') { const i = Number(b.index); if (!Number.isInteger(i) || i < 0 || i >= e.s.user.resources.length) throw new Fail('Compte inconnu'); P.use(e.s, i); e.disc = null; e.cache = { _: [] }; return reply(userInfo(e)); }
+    if (pathname === '/api/pn/data') {
+      const op = OPS[b.op]; if (typeof b.op !== 'string' || !Object.hasOwn(OPS, b.op) || !op) throw new Fail('Opération inconnue', 404);
+      const out = await op(e, b);
+      if (JSON.stringify(out).length > MAX_JSON_OUT) throw new Fail('Réponse trop volumineuse', 502);
+      return reply(out);
+    }
+    if (pathname === '/api/pn/file') {
+      if (limited(ip, 'pnfile', 60, 60e3)) return reply({ error: 'Trop de requêtes : réessaie dans un instant.' }, 429);
+      const u = schoolUrl(b.url), base = e.s.information.url + '/FichiersExternes/';
+      if (!u || !u.href.startsWith(base)) throw new Fail('Fichier refusé', 400);
+      const r = await rawRequest(u, { headers: { 'User-Agent': 'Mozilla/5.0 PRONOTE Mobile APP' } }).catch((err) => { throw explain(err); });
+      const ct = r.headers.get('content-type') || 'application/octet-stream';
+      if (r.status !== 200 || /text\/html|json/i.test(ct)) throw new Fail('Fichier indisponible', 404);
+      ctx.res.writeHead(200, { ...ctx.cors, 'Content-Type': ct, 'Content-Length': r.buf.length, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'" });
+      return ctx.res.end(r.buf);
+    }
+    return reply({ error: 'introuvable' }, 404);
+  } catch (err) {
+    const f = explain(err);
+    if (f.status >= 500 || f.code === 'url' || f.code === 'creds') console.error('Pronote :', pathname, '->', (err && err.name) || 'Error', f.status); // nom de l'erreur seulement : jamais d'identifiant ni de contenu
+    if (f.code === 'expired') { const sid = sidOf(b); if (sid) drop(sid); }
+    return reply({ error: f.message, code: f.code }, f.status);
+  }
+}
+
+module.exports = { handle, _t: { P, fixInstancePage, isPrivateIp, schoolUrl, makeFetcher, sessions, explain, OPS, dateIn, wall, day } };

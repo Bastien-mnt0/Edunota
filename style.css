@@ -285,3 +285,8 @@ main>*{min-width:0}
 .skip:focus{left:8px}
 main:focus{outline:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+.demobar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding:8px 12px;border:1px dashed var(--accent);border-radius:8px;background:color-mix(in srgb,var(--accent) 10%,transparent);font-size:.84rem}
+.demobar b{color:var(--accent-t)}
+.demobar button{margin:0 0 0 auto;padding:4px 12px;background:var(--p2);color:var(--ink);border:1px solid var(--line);font-size:.8rem}
+
+.pill.demo{border-color:var(--accent);color:var(--accent-t);font-weight:700}

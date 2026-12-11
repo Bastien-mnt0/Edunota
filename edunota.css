@@ -98,3 +98,13 @@ main{max-width:1100px;margin:0 auto;padding:0 20px}
 .legal code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.92em}
 .legal .todo{background:var(--glow);border-radius:4px;padding:0 4px;font-weight:600}
 .legal .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:16px 0}
+
+.badge.early{color:var(--accent-t,var(--accent));border-color:var(--accent)}
+dialog.early{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:20px;width:min(380px,92vw)}
+dialog.early::backdrop{background:rgba(0,0,0,.6)}
+dialog.early h3{margin:0 0 6px}dialog.early p{color:var(--mute);margin:0 0 12px;font-size:.92rem}
+dialog.early input{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--p2,var(--bg));color:var(--ink);font:inherit}
+dialog.early .eerr{color:var(--bad);min-height:1.2em;margin-top:6px;font-size:.88rem}
+dialog.early .erow{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+dialog.early button{padding:9px 16px;border:0;border-radius:6px;background:var(--accent);color:#0b0e11;font:inherit;font-weight:700;cursor:pointer}
+dialog.early button.ghost{background:var(--p2,transparent);color:var(--ink);border:1px solid var(--line)}

@@ -25,3 +25,13 @@ Ce relais **n'emprunte pas** les en-têtes du site officiel (`Origin`, `Referer`
 3. Note l'adresse obtenue (`https://edunota-relay-xxxx.onrender.com`).
 4. Mets cette adresse dans `WORKER_URL` (`app.js`) et dans `connect-src` + `preconnect` (`ecoledirecte.html`), puis pousse.
 5. L'offre gratuite s'endort après inactivité : la première requête peut mettre ~1 min à répondre.
+
+## Pronote (routes `/api/pn/*`)
+Le module `pronote.js` ajoute Pronote au même relais, sans toucher aux routes École Directe. Il s'appuie sur [Pawnote](https://github.com/LiterateInk/Pawnote) (GPL-3.0-or-later, dépendance de `relay/package.json`), **exécuté uniquement sur ce serveur** : aucun code Pawnote n'est envoyé au navigateur.
+
+- Déploiement : `render.yaml` lance désormais `npm ci --omit=dev` (la dépendance est installée au build). Le `Dockerfile` fait de même.
+- Routes : `login` (QR code, identifiants ou jeton), `data`, `use` (choix de l'enfant), `file` (pièces jointes), `instance`, `geo`, `logout`.
+- Sessions : en mémoire uniquement, liées à l'IP, supprimées à la déconnexion ou après 20 min d'inactivité (300 maximum, 4 par IP). Rien n'est écrit sur disque ni journalisé (ni identifiants, ni contenus).
+- Anti-SSRF : adresse d'établissement en `https` sur le port 443, nom de domaine uniquement (pas d'IP), résolution DNS refusée si elle mène à une adresse privée, une seule origine par session, redirections revalidées.
+- Limites : 10 connexions / 10 min par IP, 6 tentatives / 10 min par compte, 300 requêtes / min par IP.
+- Non pris en charge : connexion par ENT / CAS (Pawnote ne la gère pas). Le QR code reste la méthode qui marche même quand l'ENT est imposé.

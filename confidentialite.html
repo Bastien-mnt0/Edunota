@@ -28,13 +28,13 @@ document.documentElement.dataset.theme=t})();
 <main id="top">
 <article class="legal">
 <h1>Politique de confidentialité</h1>
-<p class="meta">Dernière mise à jour : 21 novembre 2026</p>
+<p class="meta">Dernière mise à jour : 9 décembre 2026</p>
 
 <div class="box">
 <h2 style="margin-top:0">L'essentiel</h2>
 <ul>
-<li>EDUNOTA n'a <strong>ni compte, ni base de données</strong> : tes données scolaires ne sont pas enregistrées sur un serveur d'EDUNOTA.</li>
-<li>Ton identifiant et ton mot de passe passent par un <strong>relais technique</strong> (hébergé chez Render) pour être envoyés à EcoleDirecte. Le code du relais ne les enregistre pas (l'hébergeur du relais peut toutefois traiter des données techniques : voir §5). Ton mot de passe n'est jamais mémorisé.</li>
+<li>EDUNOTA n'a <strong>ni compte, ni base de données</strong> : tes données scolaires ne sont pas enregistrées sur un serveur d'EDUNOTA. Pour Pronote, une session reste seulement <strong>en mémoire du relais</strong> pendant ta visite (20 minutes d'inactivité au maximum), puis elle est supprimée.</li>
+<li>Ton identifiant et ton mot de passe passent par un <strong>relais technique</strong> (hébergé chez Render) pour être envoyés à EcoleDirecte ou à Pronote. Le code du relais ne les enregistre pas (l'hébergeur du relais peut toutefois traiter des données techniques : voir §5). Ton mot de passe n'est jamais mémorisé.</li>
 <li>Ce qui est conservé reste <strong>sur ton appareil</strong> ou dans <strong>ton propre cloud EcoleDirecte</strong>.</li>
 <li>Pas de cookie, pas de publicité, pas de mesure d'audience.</li>
 <li>Tu peux tout effacer toi-même (voir « Effacer tes données »).</li>
@@ -44,6 +44,8 @@ document.documentElement.dataset.theme=t})();
 <h2>1. Qui est responsable ?</h2>
 <p>EDUNOTA est édité à titre non professionnel par une personne physique (voir les <a href="mentions-legales.html">mentions légales</a>). Contact : <a href="mailto:edunota.fr@gmail.com">edunota.fr@gmail.com</a>.</p>
 <p>Pour fonctionner, EDUNOTA agit à ta demande : il se connecte à ton compte EcoleDirecte avec tes identifiants et affiche tes propres informations. Les données qui se trouvent dans EcoleDirecte (notes, messages, absences, etc.) restent sous la responsabilité de ton établissement et du service EcoleDirecte, qui appliquent leur propre politique de confidentialité. EDUNOTA n'a aucun accès à ces données en dehors de ta session. Pour le relais technique (le passage de tes identifiants et de tes requêtes vers EcoleDirecte), l'éditeur d'EDUNOTA est responsable du traitement au sens du RGPD, et Render (hébergeur du relais) intervient comme son sous-traitant pour ce passage. Render peut aussi traiter certaines données techniques pour ses propres besoins (sécurité, fonctionnement de son infrastructure), selon sa propre politique.</p>
+
+<p><strong>Pronote.</strong> Le même principe s'applique à l'environnement Pronote : à ta demande, EDUNOTA se connecte à ton compte Pronote (par QR code ou par identifiants) et affiche tes propres informations, qui restent sous la responsabilité de ton établissement et d'Index Éducation (éditeur de Pronote). Pour Pronote, le relais exécute une bibliothèque libre (Pawnote) : elle tourne uniquement sur le serveur du relais et ne transmet tes données à personne d'autre que Pronote. La connexion par l'ENT n'est pas prise en charge. Le <strong>mode démonstration</strong> utilise uniquement des données fictives : aucune donnée réelle n'y est envoyée ni enregistrée.</p>
 
 <h2>2. Quelles données, où et combien de temps ?</h2>
 <div class="tw"><table>
@@ -58,6 +60,13 @@ document.documentElement.dataset.theme=t})();
 <tr><td>Devoirs personnels, états et urgences des devoirs, espaces de travail masqués</td><td>Ton navigateur, puis le relais, puis ton cloud EcoleDirecte</td><td>Stockage local de ton appareil, et fichier <code>edunota.json</code> dans le dossier « EDUNOTA » de ton cloud EcoleDirecte, pour synchroniser tes appareils. Ce fichier ne contient ni identifiant, ni mot de passe, ni jeton. Conservés jusqu'à ce que tu les supprimes.</td></tr>
 <tr><td>Fichiers que tu ajoutes dans l'onglet Cloud</td><td>Ton navigateur, puis le relais, puis ton cloud EcoleDirecte</td><td>Dans le dossier « MON CLOUD EDUNOTA » de ton cloud EcoleDirecte, jusqu'à suppression (corbeille d'EcoleDirecte comprise)</td></tr>
 <tr><td>Préférences : thème, Mode Sportif, ville et modèle météo, demi-pension, filtres des devoirs, choix « Rester connecté »</td><td>Ton navigateur</td><td>Stockage local de ton appareil, jusqu'à effacement</td></tr>
+<tr><td>Mot de passe Pronote, ou QR code Pronote et code à 4 chiffres</td><td>Ton navigateur, puis le relais, puis Pronote</td><td>Jamais conservés par EDUNOTA ni par le relais (le temps de la connexion). Le mot de passe n'est jamais mémorisé.</td></tr>
+<tr><td>Adresse Pronote de ton établissement, identifiant Pronote, type de compte</td><td>Ton navigateur, puis le relais, puis Pronote</td><td>Mémorisés sur ton appareil (stockage local du navigateur) <em>seulement</em> si tu coches « Rester connecté ». Le relais garde en mémoire, quelques minutes (10 minutes au maximum), l'adresse de l'établissement et l'identifiant saisi pour limiter le nombre de tentatives de connexion par compte.</td></tr>
+<tr><td>Jeton de reconnexion fourni par Pronote</td><td>Reçu de Pronote via le relais, puis renvoyé à Pronote à la reconnexion</td><td>Mémorisé sur ton appareil (stockage local) <em>seulement</em> si tu coches « Rester connecté ». Il remplace le mot de passe pour te reconnecter et donne accès à ton compte : ne coche pas cette case sur un appareil partagé. Il est renouvelé à chaque connexion et effacé quand tu te déconnectes ou quand tu effaces les données du site.</td></tr>
+<tr><td>Identifiant d'appareil Pronote (valeur aléatoire créée par ton navigateur)</td><td>Ton navigateur, puis le relais, puis Pronote</td><td>Stockage local de ton appareil, jusqu'à ta déconnexion ou l'effacement des données du site. Il ne permet pas de t'identifier en dehors de Pronote.</td></tr>
+<tr><td>Session Pronote : identifiant de session du relais, informations de session (nom de l'élève, établissement, listes consultées comme les conversations)</td><td>Pronote, puis la mémoire du relais ; l'identifiant de session seul est renvoyé à ton navigateur</td><td>Mémoire du relais uniquement (rien n'est écrit sur disque ni dans des journaux d'EDUNOTA) : supprimée à ta déconnexion, après 20 minutes d'inactivité, ou au redémarrage du relais. Côté navigateur : identifiant de session dans la session de l'onglet (effacé à la fermeture).</td></tr>
+<tr><td>Données scolaires Pronote affichées : notes et moyennes, emploi du temps, cahier de texte, cours, vie scolaire (absences, retards, punitions, observations), messages et pièces jointes, compétences, informations, menus de la cantine</td><td>Pronote, puis le relais, puis ton navigateur, à chaque ouverture d'un onglet</td><td>Gardées en mémoire de la page pendant ta session, et brièvement en mémoire du relais le temps de la requête (les pièces jointes transitent par le relais sans y être conservées). Elles ne sont pas copiées dans le stockage local de ton appareil. Si tu marques un devoir comme fait ou si tu réponds à un message, cette action est enregistrée dans ton compte Pronote.</td></tr>
+<tr><td>Position géographique (uniquement si tu cliques sur « Trouver mon établissement »)</td><td>Ton navigateur (après ton autorisation), puis le relais, puis le service de recherche d'établissements d'Index Éducation</td><td>Utilisée uniquement pour proposer les établissements proches. Non conservée par EDUNOTA ni par le relais.</td></tr>
 <tr><td>Adresse IP et informations techniques de connexion</td><td>Vues par les prestataires techniques à chaque visite (voir §5)</td><td>EDUNOTA ne les enregistre pas. Le relais utilise l'adresse IP uniquement en mémoire pour limiter le nombre de requêtes. Durée de conservation chez les prestataires : fixée par chacun d'eux, selon sa propre politique de confidentialité.</td></tr>
 </tbody></table></div>
 <p>Les calculs de l'onglet Analyse (moyennes recalculées, évolution, prévisions) sont faits dans ton navigateur, à titre indicatif. Ils ne sont pas envoyés à un serveur et ne produisent aucune décision automatisée.</p>
@@ -65,8 +74,8 @@ document.documentElement.dataset.theme=t})();
 
 <h2>3. Pourquoi, et sur quelle base légale ?</h2>
 <ul>
-<li><strong>Te connecter à EcoleDirecte et afficher tes informations</strong>, mémoriser ta session et tes préférences : c'est le service que tu demandes (exécution du service, article 6.1.b du RGPD).</li>
-<li><strong>Protéger le relais contre les abus</strong> (limitation du nombre de requêtes par adresse IP) : intérêt légitime à garder le service et les comptes en sécurité (article 6.1.f du RGPD).</li>
+<li><strong>Te connecter à EcoleDirecte ou à Pronote et afficher tes informations</strong>, mémoriser ta session et tes préférences : c'est le service que tu demandes (exécution du service, article 6.1.b du RGPD).</li>
+<li><strong>Protéger le relais contre les abus</strong> (limitation du nombre de requêtes par adresse IP et du nombre de tentatives de connexion par compte) : intérêt légitime à garder le service et les comptes en sécurité (article 6.1.f du RGPD).</li>
 </ul>
 <p>EDUNOTA n'utilise tes données ni pour de la publicité, ni pour des statistiques d'audience, ni pour des communications, et ne les vend pas. Aucun consentement n'est demandé, car aucun traitement ne repose dessus.</p>
 
@@ -75,6 +84,7 @@ document.documentElement.dataset.theme=t})();
 <ul>
 <li><strong>Session</strong> (jeton, cookies techniques d'EcoleDirecte, liste des élèves) : <em>sessionStorage</em>, ou <em>localStorage</em> si tu coches « Rester connecté ».</li>
 <li><strong>Identifiant</strong> et <strong>clés du QCM de sécurité</strong> : <em>localStorage</em>, uniquement avec « Rester connecté ».</li>
+<li><strong>Pronote</strong> : adresse de l'établissement, identifiant, type de compte et jeton de reconnexion (<em>localStorage</em>, uniquement avec « Rester connecté »), identifiant d'appareil (<em>localStorage</em>, jusqu'à la déconnexion), identifiant de session du relais et compte élève choisi (<em>sessionStorage</em>).</li>
 <li><strong>Copies de données</strong> : notes des années précédentes et texte lu dans les menus de cantine.</li>
 <li><strong>Préférences et devoirs personnels</strong> : thème, Mode Sportif, ville et modèle météo, demi-pension, filtres des devoirs, type de menu.</li>
 </ul>
@@ -85,7 +95,8 @@ document.documentElement.dataset.theme=t})();
 <thead><tr><th>Service</th><th>Rôle</th><th>Données reçues</th><th>Pays et garanties</th></tr></thead>
 <tbody>
 <tr><td>EcoleDirecte (Aplim SAS, RCS 403 315 815)</td><td>Fournisseur de tes données scolaires</td><td>Tes identifiants et toutes les requêtes de l'application</td><td>France : d'après la politique de confidentialité d'Aplim, les données d'EcoleDirecte sont hébergées sur des serveurs situés sur le territoire français.</td></tr>
-<tr><td>Render Services, Inc. (hébergement du relais)</td><td>Relais technique (sous-traitant d'EDUNOTA pour le relais ; Render traite aussi des données techniques pour ses propres besoins)</td><td>Tout ce qui passe entre l'application et EcoleDirecte (le code du relais ne l'enregistre pas) ; adresse IP</td><td>Société établie aux États-Unis ; serveur situé à Francfort (Allemagne). Garanties de transfert : [À CONFIRMER : cadre de protection des données UE–États-Unis ou clauses contractuelles types de Render]. Render peut conserver des journaux techniques de son infrastructure (connexions, erreurs) selon sa propre politique : [DURÉE À CONFIRMER].</td></tr>
+<tr><td>Render Services, Inc. (hébergement du relais)</td><td>Relais technique (sous-traitant d'EDUNOTA pour le relais ; Render traite aussi des données techniques pour ses propres besoins)</td><td>Tout ce qui passe entre l'application et EcoleDirecte ou Pronote (le code du relais ne l'enregistre pas, et ne garde les sessions Pronote qu'en mémoire) ; adresse IP</td><td>Société établie aux États-Unis ; serveur situé à Francfort (Allemagne). Garanties de transfert : [À CONFIRMER : cadre de protection des données UE–États-Unis ou clauses contractuelles types de Render]. Render peut conserver des journaux techniques de son infrastructure (connexions, erreurs) selon sa propre politique : [DURÉE À CONFIRMER].</td></tr>
+<tr><td>Pronote (Index Éducation SAS) et serveur Pronote de ton établissement</td><td>Fournisseur de tes données scolaires Pronote ; service de recherche d'établissements par position</td><td>Tes identifiants (ou ton QR code), les requêtes de l'application et, si tu utilises la recherche par position, tes coordonnées</td><td>Selon l'établissement : Pronote est hébergé par Index Éducation ou par une collectivité ou un prestataire choisi par ton établissement. Se reporter à leur politique de confidentialité.</td></tr>
 <tr><td>GitHub, Inc. (GitHub Pages)</td><td>Hébergement des pages du site</td><td>Adresse IP et informations de navigation à chaque visite</td><td>États-Unis. Garanties : GitHub s'appuie sur le cadre de protection des données UE–États-Unis (Data Privacy Framework) et sur les clauses contractuelles types de la Commission européenne.</td></tr>
 <tr><td>cdnjs (Cloudflare) et jsDelivr (Prospect One sp. z o.o.)</td><td>Fournissent les bibliothèques de lecture des menus (pdf.js, tesseract.js), chargées <em>uniquement</em> quand tu ouvres l'onglet Menu. Le menu est lu dans ton navigateur ; tesseract.js télécharge aussi ses fichiers de langue depuis un serveur de données de langue (jsDelivr ou tessdata.projectnaptha.com).</td><td>Adresse IP, navigateur (et, pour les fichiers de langue, le serveur qui les héberge)</td><td>Réseau mondial. cdnjs est exploité par Cloudflare (garanties ci-dessus) ; jsDelivr est exploité par une société établie dans l'Union européenne (Pologne).</td></tr>
 <tr><td>Open-Meteo (OpenMeteo GmbH)</td><td>Météo du Mode Sportif, <em>uniquement</em> si tu l'actives</td><td>Coordonnées de la ville choisie (Marseille par défaut), ville que tu cherches, adresse IP. Journaux supprimés après 90 jours d'après ses conditions.</td><td>Suisse (pays bénéficiant d'une décision d'adéquation de la Commission européenne)</td></tr>
@@ -101,17 +112,18 @@ document.documentElement.dataset.theme=t})();
 <ul>
 <li>Clique sur <strong>Déconnexion</strong> : la session et les copies de tes notes sont effacées de l'appareil (l'identifiant et les clés du QCM mémorisés avec « Rester connecté » restent, voir ci-dessous).</li>
 <li>Efface les données du site depuis les paramètres de ton navigateur : cela supprime l'identifiant mémorisé, les clés du QCM de sécurité, les préférences et les copies locales. Te reconnecter <em>sans</em> cocher « Rester connecté » efface aussi l'identifiant et ces clés.</li>
+<li><strong>Pronote</strong> : clique sur <strong>Déconnexion</strong> (ou sur « Quitter la démo ») : la session du relais est fermée, et le jeton de reconnexion, l'identifiant d'appareil et l'identifiant de session sont effacés de ton appareil. L'adresse de l'établissement et l'identifiant mémorisés avec « Rester connecté » sont aussi effacés. Supprimer les données du site depuis les paramètres de ton navigateur les efface aussi.</li>
 <li>Supprime le fichier <code>edunota.json</code> (dossier « EDUNOTA ») et les fichiers du dossier « MON CLOUD EDUNOTA » depuis ton cloud EcoleDirecte.</li>
 </ul>
 
 <h2>8. Sécurité</h2>
-<p>Les échanges sont chiffrés (HTTPS). Le relais ne transmet qu'une liste précise de requêtes vers EcoleDirecte, vérifie l'origine déclarée des requêtes (contrôle complémentaire, qui n'est pas une authentification) et limite leur nombre. Le contenu des messages est nettoyé avant d'être affiché. Aucun système n'est infaillible : n'utilise EDUNOTA que sur un appareil de confiance.</p>
+<p>Les échanges sont chiffrés (HTTPS). Le relais ne transmet qu'une liste précise de requêtes vers EcoleDirecte, vérifie l'origine déclarée des requêtes (contrôle complémentaire, qui n'est pas une authentification) et limite leur nombre. Le contenu des messages est nettoyé avant d'être affiché. Pour Pronote, le relais n'accepte que des adresses d'établissement en HTTPS résolvant vers des adresses publiques (pas d'adresse interne), ne communique qu'avec l'établissement choisi pendant une session, lie chaque session à ton adresse IP, limite le nombre de connexions et de requêtes, et supprime les sessions inactives après 20 minutes. Aucun système n'est infaillible : n'utilise EDUNOTA que sur un appareil de confiance.</p>
 
 <h2>9. Mineurs</h2>
 <p>EDUNOTA s'adresse à des élèves, mineurs ou majeurs. Il utilise ton compte EcoleDirecte comme le ferait le site officiel, et ne te demande aucune autre information. Si tu es mineur, parles-en avec ton représentant légal avant d'utiliser le service.</p>
 
 <h2>10. Modifications</h2>
-<p>Cette politique peut évoluer, par exemple lors de l'ajout de Pronote. La date de dernière mise à jour est indiquée en haut de la page.</p>
+<p>Cette politique peut évoluer, par exemple lors de l'ajout d'un nouvel environnement scolaire ou d'une nouvelle fonctionnalité. La date de dernière mise à jour est indiquée en haut de la page.</p>
 
 </article>
 </main>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr" data-early-gate>
+<head>
+<meta charset="utf-8">
+<script src="early.js?v=1"></script>
+<!-- Protection anti-clickjacking (défense en profondeur), identique à l'environnement École Directe : la page reste masquée tant qu'elle n'est pas confirmée hors d'un cadre. -->
+<style>html{visibility:hidden}</style>
+<script>
+(function () {
+  try {
+    if (window.self === window.top) { document.documentElement.style.visibility = 'visible'; return; }
+    window.top.location = window.self.location.href;
+  } catch (e) { document.documentElement.style.visibility = 'visible'; }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EDUNOTA — Pronote</title>
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://edunota-relay.onrender.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://geo.api.gouv.fr https://api-adresse.data.gouv.fr blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="favicon.ico?v=1" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
+<meta name="theme-color" content="#0b0e11">
+<link rel="preconnect" href="https://edunota-relay.onrender.com" crossorigin>
+<link rel="stylesheet" href="pronote.css?v=5">
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<header class="top"><button id="burger" class="burger" aria-label="Menu" aria-expanded="false" aria-controls="side"><i></i><i></i><i></i></button><span id="school"></span><span id="demoPill" class="pill demo hidden">DÉMO</span><span class="grow"></span><select id="child" class="hidden" aria-label="Élève"></select><button id="sport" class="icon hidden" aria-label="Mode Sportif" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 4.6A2 2 0 1 1 11 8H2m10.6 11.4A2 2 0 1 0 14 16H2m15.7-8.3A2.5 2.5 0 1 1 19.5 12H2"/></svg></button><button id="dp" class="icon hidden" aria-label="Demi-pensionnaire : afficher ou masquer le menu" aria-pressed="true" title="Demi-pensionnaire" style="font-size:.8rem;font-weight:700">DP</button><button id="theme" class="icon" aria-label="Changer de thème">◐</button><span id="who" class="pill hidden"></span></header>
+<div id="scrim" class="scrim"></div>
+<div class="layout">
+<nav id="side" class="side hidden" aria-label="Navigation"><a class="brand" href="index.html" aria-label="EDUNOTA : retour à l'accueil du site">EDUNOTA</a>
+  <button data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Accueil</span></button>
+  <button data-tab="viescolaire"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Vie scolaire</span></button>
+  <button data-tab="dash"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 3 8-9"/><path d="M3 21h18"/></svg><span>Analyse</span></button>
+  <button data-tab="notes"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12"/><text x="12" y="9" font-size="8" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">18</text><text x="12" y="20" font-size="8" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">20</text></svg><span>Notes</span></button>
+  <button data-tab="competences"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg><span>Compétences</span></button>
+  <button data-tab="edt"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Emploi du temps</span></button>
+  <button data-tab="messages"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span>Messagerie</span></button>
+  <button data-tab="devoirs"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M8 16h11"/></svg><span>Cahier de texte</span></button>
+  <button data-tab="ressources"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Cours</span></button>
+  <button data-tab="infos"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><span>Informations</span></button>
+  <button data-tab="menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v8M4 3v5a3 3 0 0 0 3 3 3 3 0 0 0 3-3V3M7 11v10"/><path d="M17 21V3c-2.5 1.5-4 4-4 7.5 0 2 1 3 2.5 3.5H17"/></svg><span>Menu</span></button>
+  <button id="logout" class="logout hidden" aria-label="Déconnexion"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span>Déconnexion</span></button>
+</nav>
+<main id="main" tabindex="-1">
+  <section id="login" class="card">
+    <h2 style="font-size:1.1rem">Connexion à Pronote</h2>
+    <div id="lChoice">
+      <p class="mute">Comment te connectes-tu d'habitude à Pronote ?</p>
+      <button type="button" class="choice" data-lm="credentials"><b>Avec mon identifiant Pronote</b><small>Je tape un identifiant et un mot de passe sur le site de mon établissement.</small></button>
+      <button type="button" class="choice" data-lm="qr"><b>Avec l'ENT, ou je ne sais pas</b><small>Méthode QR code : elle fonctionne partout. Elle n'est à faire qu'une fois sur cet appareil.</small></button>
+    </div>
+
+    <div id="lForm" class="hidden">
+      <button type="button" id="lBack" class="link back">← Changer de méthode</button>
+      <div id="lNote" class="notice hidden" role="status"></div>
+
+      <div id="mQr">
+        <ol class="steps">
+          <li><b>Sur un ordinateur</b>, ouvre Pronote, puis <b>Mes données → Compte → Connexion application mobile</b>. Choisis un code à 4 chiffres : un QR code s'affiche.</li>
+          <li><b>Récupère le QR code</b> : scanne-le avec la caméra, importe une capture d'écran, ou colle-la ici avec <b>Ctrl+V</b>.</li>
+          <li><b>Saisis ton code à 4 chiffres</b> : la connexion se lance toute seule.</li>
+        </ol>
+        <div class="btnrow"><button type="button" id="qrCam" class="alt">Scanner avec la caméra</button><input id="qrFile" class="fin" type="file" accept="image/*"><label for="qrFile" class="fbtn2" id="qrFileL">Importer une image</label></div>
+        <video id="qrVideo" class="qrv hidden" playsinline muted></video>
+        <div id="qrOk" class="mute"></div>
+        <label for="pin">Code à 4 chiffres choisi dans Pronote</label>
+        <input id="pin" inputmode="numeric" maxlength="4" autocomplete="off" pattern="[0-9]*">
+        <details class="more"><summary>Coller le contenu du QR code (texte)</summary>
+          <textarea id="qrText" rows="2" autocomplete="off" spellcheck="false" placeholder='{"jeton":"…","login":"…","url":"https://…"}'></textarea></details>
+      </div>
+
+      <div id="mCred" class="hidden">
+        <label for="city">Ton établissement</label>
+        <button type="button" id="geo" class="alt wide">📍 Autour de moi</button>
+        <div class="sel"><input id="city" placeholder="ou une ville / un code postal" enterkeyhint="search" autocomplete="off"><button type="button" id="cityGo" class="alt">Chercher</button></div>
+        <div id="schools"></div>
+        <div id="chosen" class="notice hidden"></div>
+        <details class="more" id="urlBox"><summary>Saisir l'adresse Pronote à la main</summary>
+          <input id="url" type="url" inputmode="url" autocomplete="off" placeholder="https://xxxxxxxx.index-education.net/pronote/">
+          <button type="button" id="chk" class="alt">Vérifier l'adresse</button></details>
+        <div id="chkOut" class="mute"></div>
+        <label for="id">Identifiant Pronote</label>
+        <input id="id" autocomplete="username">
+        <label for="pw">Mot de passe</label>
+        <div class="pwrap"><input id="pw" type="password" autocomplete="current-password"><button type="button" id="eye" class="eye" aria-label="Afficher le mot de passe" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+        <label for="kind">Type de compte</label>
+        <select id="kind"><option value="6">Élève</option><option value="7">Parent</option></select>
+      </div>
+
+      <label class="keep"><input type="checkbox" id="keep" checked> Rester connecté sur cet appareil</label>
+      <button id="go">Se connecter</button>
+    </div>
+    <div id="loginErr" class="err" role="alert"></div>
+    <div class="demobar"><span><b>Mode démonstration</b> : explore l'application avec un élève fictif, sans compte Pronote.</span><button type="button" id="demo">Lancer la démo</button></div>
+    <p class="mute">Tes identifiants transitent par le relais EDUNOTA pour atteindre Pronote ; le relais ne les enregistre pas et garde ta session en mémoire seulement le temps de ta visite (20 minutes d'inactivité au maximum). Le mot de passe n'est jamais mémorisé. Avec « Rester connecté » (coché par défaut), ton adresse, ton identifiant et le jeton de reconnexion fourni par Pronote sont gardés sur cet appareil : ce jeton donne accès au compte, <b>décoche donc cette case sur un appareil partagé</b>.</p>
+    <p class="mute">EDUNOTA est un projet indépendant, non officiel, non affilié à Pronote (Index Éducation). En te connectant, tu acceptes les <a href="cgu.html">conditions d'utilisation</a>. Détails : <a href="confidentialite.html">politique de confidentialité</a>.</p>
+  </section>
+
+  <section id="app" class="hidden">
+    <h1 id="ptitle" class="ptitle"></h1>
+    <div id="view"></div>
+    <div id="appErr" class="err" role="alert"></div>
+  </section>
+  <footer class="lf"><nav aria-label="Informations légales"><a href="index.html">Accueil</a><a href="mentions-legales.html">Mentions légales</a><a href="confidentialite.html">Politique de confidentialité</a><a href="cgu.html">CGU</a><a href="mailto:edunota.fr@gmail.com">Contact</a></nav></footer>
+</main>
+</div>
+
+<div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><div class="mbox"><button type="button" class="mclose" aria-label="Fermer">×</button><h3 id="mtitle"></h3><div id="mbody"></div></div></div>
+
+<script src="pronote-jsqr.js?v=1" defer></script>
+<script src="pronote-api.js?v=1" defer></script>
+<script src="pronote.js?v=6" defer></script>
+</body>
+</html>
