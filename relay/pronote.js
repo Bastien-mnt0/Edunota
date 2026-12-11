@@ -245,7 +245,9 @@ async function cached(e, b, op) {
 
 /* ---------- Routes ---------- */
 const sidOf = (b) => (typeof b.sid === 'string' && /^[\w-]{20,64}$/.test(b.sid) ? b.sid : null);
-const getSession = (b, ip) => { const sid = sidOf(b), e = sid && sessions.get(sid); if (!e || e.ip !== ip) throw new Fail('Session expirée : reconnecte-toi.', 401, 'expired'); e.last = Date.now(); return e; };
+// La session est désignée par un identifiant aléatoire de 192 bits (impossible à deviner) et n'est utilisable que depuis l'origine autorisée : on ne la lie plus à l'adresse IP.
+// Derrière le proxy de Render, l'IP vue par le relais peut changer d'une requête à l'autre (plusieurs nœuds, IPv4/IPv6) : l'ancien contrôle refusait alors des sessions valides, d'où une boucle de reconnexions.
+const getSession = (b) => { const sid = sidOf(b), e = sid && sessions.get(sid); if (!e) { console.error('Pronote : session introuvable (relais redémarré, session expirée ou identifiant invalide)'); throw new Fail('Session expirée : reconnecte-toi.', 401, 'expired'); } e.last = Date.now(); return e; };
 
 async function doLogin(b, ip, limited) {
   const mode = b.mode, base = schoolUrl(b.url);
@@ -261,7 +263,7 @@ async function doLogin(b, ip, limited) {
     if (!base) throw new Fail('Adresse Pronote invalide : elle doit commencer par https:// et être celle de ton établissement.', 400, 'url');
     const u = String(b.username || '');
     if (!u || u.length > 128 || (mode === 'credentials' && (typeof b.password !== 'string' || !b.password || b.password.length > 256)) || (mode === 'token' && (typeof b.token !== 'string' || !b.token || b.token.length > 4096))) throw new Fail('Identifiant ou mot de passe manquant');
-    if (limited(base.hostname + '|' + u.toLowerCase(), 'pnuser', 6, 600e3)) throw new Fail('Trop de tentatives pour ce compte : réessaie dans quelques minutes.', 429);
+    if (limited(base.hostname + '|' + u.toLowerCase(), 'pnuser', 12, 600e3)) throw new Fail('Trop de tentatives pour ce compte : réessaie dans quelques minutes.', 429);
   }
   const mine = [...sessions].filter(([, e]) => e.ip === ip).sort((x, y) => x[1].last - y[1].last);
   while (mine.length >= PER_IP) drop(mine.shift()[0]);
@@ -285,7 +287,7 @@ async function handle(ctx) {
   const { pathname, body: b, ip, limited, reply } = ctx;
   try {
     if (pathname === '/api/pn/login') {
-      if (limited(ip, 'pnlogin', 10, 600e3)) return reply({ error: 'Trop de tentatives de connexion : réessaie dans quelques minutes.' }, 429);
+      if (limited(ip, 'pnlogin', 20, 600e3)) return reply({ error: 'Trop de tentatives de connexion : réessaie dans quelques minutes.' }, 429);
       return reply(await doLogin(b, ip, limited));
     }
     if (limited(ip, 'pn', 300, 60e3)) return reply({ error: 'Trop de requêtes : réessaie dans un instant.' }, 429);
@@ -299,9 +301,9 @@ async function handle(ctx) {
       const l = await P.geolocation({ latitude: lat, longitude: lon }, makeFetcher(['www.index-education.com'])).catch((err) => { throw explain(err); });
       return reply({ schools: l.slice(0, 12).map((x) => ({ name: x.name, url: x.url, postal: x.postalCode, km: Math.round(x.distance / 100) / 10 })) });
     }
-    if (pathname === '/api/pn/logout') { const sid = sidOf(b), e = sid && sessions.get(sid); if (e && e.ip === ip) drop(sid); return reply({ ok: true }); }
+    if (pathname === '/api/pn/logout') { const sid = sidOf(b); if (sid) drop(sid); return reply({ ok: true }); }
     if (!['/api/pn/use', '/api/pn/data', '/api/pn/file'].includes(pathname)) return reply({ error: 'introuvable' }, 404);
-    const e = getSession(b, ip);
+    const e = getSession(b);
     if (pathname === '/api/pn/use') { const i = Number(b.index); if (!Number.isInteger(i) || i < 0 || i >= e.s.user.resources.length) throw new Fail('Compte inconnu'); P.use(e.s, i); e.disc = null; e.cache = { _: [] }; e.memo.clear(); return reply(userInfo(e)); }
     if (pathname === '/api/pn/data') {
       const op = OPS[b.op]; if (typeof b.op !== 'string' || !Object.hasOwn(OPS, b.op) || !op) throw new Fail('Opération inconnue', 404);

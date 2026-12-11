@@ -56,12 +56,17 @@
     reloginP ||= login('token', { url: r.url, username: r.username, token: r.token, kind: r.kind }, PN.keep).then(async (u) => { if (idx) setUser(await post('/api/pn/use', { sid: PN.sid, index: idx })); return u; }).finally(() => { reloginP = null; });
     return reloginP;
   }
+  let lastRelogin = 0;
   async function secured(fn) {
     try { return await fn(); }
     catch (e) {
       if (e.code !== 'expired' || PN.demo) throw e;
+      // Une reconnexion toute récente n'a pas rétabli la session : on s'arrête (retour à l'écran de connexion) au lieu de boucler et d'épuiser les tentatives autorisées.
+      if (Date.now() - lastRelogin < 20e3 && !reloginP) { PN.onExpired(); throw new PNError('Session expirée : reconnecte-toi.', 'expired', 401); }
+      if (!reloginP) lastRelogin = Date.now();
       try { await relogin(); } catch { PN.onExpired(); throw new PNError('Session expirée : reconnecte-toi.', 'expired', 401); }
-      return fn();
+      try { return await fn(); }
+      catch (e2) { if (e2.code === 'expired') { PN.onExpired(); throw new PNError('Session expirée : reconnecte-toi.', 'expired', 401); } throw e2; }
     }
   }
   async function call(op, params = {}, ttl = 45e3) {
