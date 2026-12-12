@@ -623,6 +623,40 @@ function renderNotes() {
   $('#view').insertAdjacentHTML('afterbegin', `<div class="subtabs"><button data-s="eval" aria-pressed="${S.sub !== 'moy'}">Évaluations</button><button data-s="moy" aria-pressed="${S.sub === 'moy'}">Moyennes</button></div>`);
   document.querySelectorAll('.subtabs button').forEach((b) => (b.onclick = () => { S.sub = b.dataset.s; renderNotes(); }));
   document.querySelectorAll('.ptab').forEach((b) => (b.onclick = () => { S.periode = b.dataset.p; renderNotes(); }));
+  enhanceTsub();
+}
+// Liste déroulante perso du « Test de note » : s'ouvre toujours vers le haut, sans allonger la page
+function enhanceTsub() {
+  const sel = $('#tsub'); if (!sel || sel.dataset.cd) return;
+  sel.dataset.cd = '1'; sel.style.display = 'none';
+  const wrap = document.createElement('span'); wrap.className = 'cdd';
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'cdd-b'; btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+  const ul = document.createElement('ul'); ul.className = 'cdd-l'; ul.setAttribute('role', 'listbox'); ul.hidden = true;
+  const label = () => { btn.textContent = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : ''; };
+  const close = () => { ul.hidden = true; btn.setAttribute('aria-expanded', 'false'); wrap.classList.remove('open'); };
+  const open = () => {
+    ul.hidden = false; btn.setAttribute('aria-expanded', 'true'); wrap.classList.add('open');
+    const cur = ul.querySelector('[aria-selected="true"]'); if (cur) ul.scrollTop = Math.max(0, cur.offsetTop - ul.clientHeight / 2);
+  };
+  [...sel.options].forEach((o, i) => {
+    const li = document.createElement('li'); li.setAttribute('role', 'option'); li.textContent = o.textContent; li.dataset.i = i;
+    li.setAttribute('aria-selected', String(i === sel.selectedIndex));
+    li.onclick = () => {
+      sel.selectedIndex = i; ul.querySelectorAll('li').forEach((x) => x.setAttribute('aria-selected', String(x === li)));
+      label(); close(); sel.dispatchEvent(new Event('input', { bubbles: true })); btn.focus();
+    };
+    ul.appendChild(li);
+  });
+  btn.onclick = () => (ul.hidden ? open() : close());
+  wrap.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { close(); btn.focus(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault(); const n = sel.options.length;
+    const i = Math.min(n - 1, Math.max(0, sel.selectedIndex + (e.key === 'ArrowDown' ? 1 : -1)));
+    if (i !== sel.selectedIndex) ul.children[i].click(), open();
+  });
+  document.addEventListener('pointerdown', (e) => { if (!wrap.isConnected) return; if (!wrap.contains(e.target)) close(); });
+  label(); wrap.append(btn, ul); sel.after(wrap);
 }
 // Test de note : effet d'une note hypothétique sur la matière et sur la moyenne générale
 function testNote() {

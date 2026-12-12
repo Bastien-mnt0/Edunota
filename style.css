@@ -338,9 +338,10 @@ input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)
 input[type=checkbox]:checked::before{transform:rotate(45deg) scale(1)}
 input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 input[type=checkbox]:disabled{opacity:.5;cursor:default}
-/* Menus déroulants : toujours vers le bas (navigateurs avec appearance:base-select) */
+/* Menus déroulants : vers le bas (ou le haut si pas de place) ; « Test de note » : toujours vers le haut (navigateurs avec appearance:base-select) */
 @supports (appearance:base-select){
-  select::picker(select){position-area:block-end span-inline-end;position-try-fallbacks:none;max-block-size:min(320px,stretch);overflow-y:auto}
+  select::picker(select){position:fixed;position-area:block-end span-inline-end;position-try-fallbacks:flip-block;max-block-size:min(320px,stretch);overflow-y:auto}
+  #tsub::picker(select){position-area:block-start span-inline-end;position-try-fallbacks:none}
 }
 .hello.hflex{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .hshare{display:flex;flex-direction:column;align-items:flex-end;gap:4px;margin-left:auto}
@@ -360,3 +361,25 @@ input[type=checkbox]:disabled{opacity:.5;cursor:default}
   .demobar span{flex-basis:100%}
   .demobar button{margin:0}
 }
+
+/* Stabilité de la page : plus de décalage quand une barre de défilement apparaît/disparaît, ni quand le résultat du test de note change */
+html{scrollbar-gutter:stable;overflow-anchor:none}
+#tres{min-height:1.5em}
+#testnote{overflow-anchor:none}
+/* Barre de défilement perso dans les listes déroulantes (le sélecteur * ne les atteint pas) */
+@supports (appearance:base-select){
+  ::picker(select){scrollbar-width:thin;scrollbar-color:var(--mute) transparent;overscroll-behavior:contain}
+  ::picker(select)::-webkit-scrollbar{width:10px}
+}
+
+/* Liste déroulante perso du « Test de note » (toujours vers le haut, n'allonge pas la page) */
+.cdd{position:relative;display:inline-block;vertical-align:middle}
+.cdd-b{margin:0;display:inline-flex;align-items:center;gap:8px;max-width:240px;padding:8px 10px;background:var(--p2);color:var(--ink);border:1px solid var(--line);border-radius:6px;font:inherit;cursor:pointer;transition:border-color .15s}
+.cdd-b:hover,.cdd.open .cdd-b{border-color:var(--mute)}
+.cdd-b::after{content:'';flex:none;width:6px;height:6px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+.cdd.open .cdd-b::after{transform:rotate(225deg) translate(-2px,-2px)}
+.cdd-l{position:absolute;left:0;bottom:calc(100% + 6px);z-index:5;min-width:100%;width:max-content;max-height:min(320px,50vh);overflow-y:auto;overscroll-behavior:contain;margin:0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.35);scrollbar-width:thin;scrollbar-color:var(--mute) transparent}
+.cdd-l[hidden]{display:none}
+.cdd-l li{padding:8px 12px;border-radius:6px;font-weight:500;cursor:pointer;white-space:nowrap}
+.cdd-l li:hover{background:var(--p2)}
+.cdd-l li[aria-selected=true]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent-t);font-weight:700}
