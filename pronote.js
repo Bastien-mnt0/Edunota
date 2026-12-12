@@ -153,7 +153,7 @@
     // Affichage progressif : la page apparaît tout de suite et chaque bloc se remplit dès que sa réponse arrive (Pronote traite les appels un par un).
     const my = S.seq, today = new Date(), day = nextSchoolDay(today), dk = iso(day), isToday = dk === iso(today), tk = iso(today);
     const R = {}, wait = '<p class="mute">Chargement…</p>';
-    view(`<div class="hello"><h2>Bonjour ${esc(firstName(U().name))}</h2><div class="mute">${esc(longDate(tk))}</div></div>
+    view(`<div class="hello hflex"><div><h2>Bonjour ${esc(firstName(U().name))}</h2><div class="mute">${esc(longDate(tk))}</div></div>${PN.demo ? '' : '<div class="hshare"><button type="button" id="share" class="share" aria-label="Inviter un ami" title="Inviter un ami"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg><span>Inviter un ami</span></button><span id="shareMsg" class="mute" role="status"></span></div>'}</div>
       <div class="kpis" id="hk"></div>
       <div class="hgrid">
         <div class="panel"><h3>${isToday ? "Aujourd'hui" : 'Prochain jour de cours : ' + esc(longDate(dk))}</h3><div id="hc">${wait}</div>${has(16) ? '<button class="link" data-go="edt">Emploi du temps →</button>' : ''}</div>
@@ -494,6 +494,11 @@
         if (rc.ok) { const c2 = wxMerge({ current: (await rc.json()).current }, [model], false, true).current; if (curOk(c2)) j.current = c2; }
       } catch (e) { /* repli sur le quotidien ci-dessous */ }
     }
+    // AROME ne fournit pas tout (état du ciel, nuages…) : les valeurs manquantes sont prises dans l'heure en cours (complétée par ECMWF).
+    if (isToday && j.current && j.hourly) {
+      const h = j.current.time ? +j.current.time.slice(11, 13) : new Date().getHours();
+      WX_CUR.forEach((v) => { j.current[v] ??= j.hourly[v]?.[h] ?? null; });
+    }
     // Le « current » n'est plus bloquant : s'il manque, la vue du jour retombe sur les valeurs quotidiennes.
     if (!(j.daily.time || []).length || j.daily.wind_speed_10m_max[0] == null || (r.day && (!j.hourly.wind_speed_10m || !j.hourly.wind_gusts_10m))) throw new Error('Données vides pour ' + model);
     return (wxCache[key] = { j, model, at: Date.now(), r });
@@ -529,6 +534,8 @@ function wxLocate() {
   }, () => ok(false), { timeout: 8e3, maximumAge: 10 * 60e3 })));
 }
 // Chiffres affichés pour une heure choisie (i) ou, sans curseur (null), pour « maintenant » / la journée.
+// Libellé du ciel ; sans code météo, il est déduit de la pluie et de la couverture nuageuse.
+const wxSky = (code, mm, cloud) => WX_CODE[code] || (mm >= 0.1 ? 'Pluie' : cloud == null ? '' : cloud < 20 ? 'Ciel dégagé' : cloud < 50 ? 'Plutôt dégagé' : cloud < 80 ? 'Partiellement nuageux' : 'Couvert');
 function wxStats(d, i) {
   const j = d.j, c = j.current, h = j.hourly, dl = j.daily, u = (v) => (v == null ? '–' : Math.round(v)), kmh = (v) => (v == null ? '' : Math.round(v * 1.852) + ' km/h');
   const today = d.r.a === iso(new Date()), live = today && !!c && c.temperature_2m != null && c.wind_speed_10m != null;
@@ -539,12 +546,13 @@ function wxStats(d, i) {
   const cl = (v) => (v < 20 ? 'dégagé' : v < 50 ? 'peu nuageux' : v < 80 ? 'nuageux' : 'couvert');
   const cell = (t, v, s) => `<div><small>${t}</small><b class="num">${v}</b><small>${s || ''}</small></div>`;
   const hh = i == null ? '' : String(i).padStart(2, '0') + ' h';
-  let k, rainCells;
+  let k, rainCells, sky;
   if (i == null) {
     const cc = live ? c.cloud_cover : dl.cloud_cover_mean[0];
     k = live
       ? { t: c.temperature_2m, code: c.weather_code, sub: 'ressenti ' + u(c.apparent_temperature) + '°', w: c.wind_speed_10m, g: c.wind_gusts_10m, dir: c.wind_direction_10m, prs: 'en ce moment : ' + fmt(c.precipitation, 1) + ' mm', wl: 'Vent', gl: 'Rafales' }
       : { t: dl.temperature_2m_max[0], code: dl.weather_code[0], sub: 'min ' + u(dl.temperature_2m_min[0]) + '°', w: dl.wind_speed_10m_max[0], g: dl.wind_gusts_10m_max[0], dir: dl.wind_direction_10m_dominant[0], prs: 'sur la journée', wl: 'Vent max', gl: 'Rafales max' };
+    sky = wxSky(k.code, live ? c.precipitation : rain, cc);
     rainCells = cell('Pluie du jour', fmt(rain, 1) + ' mm', k.prs)
       + (prob != null ? cell('Probabilité de pluie', u(prob) + ' %', 'maximum de la journée') : '')
       + cell('Intensité', inten(pmax), pmax >= 0.1 ? `pic ${fmt(pmax, 1)} mm/h vers ${ph} h` : '')
@@ -552,13 +560,14 @@ function wxStats(d, i) {
   } else {
     const pr = h.precipitation[i] || 0, pp = h.precipitation_probability[i], cc = h.cloud_cover[i];
     k = { t: h.temperature_2m[i], code: h.weather_code[i], sub: (h.apparent_temperature[i] != null ? 'ressenti ' + u(h.apparent_temperature[i]) + '° · ' : '') + 'prévision de ' + hh, w: h.wind_speed_10m[i], g: h.wind_gusts_10m[i], dir: h.wind_direction_10m[i], wl: 'Vent à ' + hh, gl: 'Rafales à ' + hh };
+    sky = wxSky(k.code, pr, cc);
     rainCells = cell('Pluie à ' + hh, fmt(pr, 1) + ' mm/h', 'cumul du jour : ' + fmt(rain, 1) + ' mm')
       + (pp != null ? cell('Probabilité de pluie', u(pp) + ' %', 'à ' + hh) : '')
       + cell('Intensité', inten(pr), pr >= 0.1 ? fmt(pr, 1) + ' mm/h' : '')
       + (cc != null ? cell('Nuages', u(cc) + ' %', cl(cc)) : '');
   }
   return {
-    main: `<b class="num wxt">${k.t == null ? '–' : u(k.t) + '°'}</b><div><div>${esc(WX_CODE[k.code] || (k.t == null ? '' : '–'))}</div><span class="mute">${k.sub}</span></div>`,
+    main: `<b class="num wxt">${k.t == null ? '–' : u(k.t) + '°'}</b><div><div>${esc(sky)}</div><span class="mute">${k.sub}</span></div>`,
     cells: cell(k.wl, u(k.w) + ' kn', kmh(k.w)) + cell(k.gl, u(k.g) + ' kn', kmh(k.g)) + cell('Direction', `${wxArrow(k.dir)} ${wxDir(k.dir)}`, k.dir == null ? '' : Math.round(k.dir) + '°') + rainCells,
   };
 }
@@ -610,7 +619,7 @@ function wxCursor(i) {
     const foot = (info) => `<select id="wxm" aria-label="Modèle de prévision">${Object.entries(WX_MODELS).map(([k, [n, r]]) => `<option value="${k}"${k === S.wxModel ? ' selected' : ''}>${n} ${r}</option>`).join('')}</select>
       <p class="mute wxf">Modèle : ${name} ${res}${d.model !== S.wxModel ? ' (modèle de secours)' : ''}${j.fill ? ' · complété par ECMWF IFS au-delà de l\'horizon du modèle (≈ 48 h)' : ''}${hasProb ? ' · probabilités de pluie : ensemble ECMWF' : ''} · ${info} · chargé à ${esc(at)}<br><a class="link" href="${wxLink(p)}" target="_blank" rel="noopener">Voir sur Windguru ↗</a> · données <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>`;
     if (!d.r.day) {
-      const rows = dl.time.map((t, i) => `<div class="hrow"><span><b style="text-transform:capitalize">${esc(new Date(t + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }))}</b><br><span class="mute">${esc(WX_CODE[dl.weather_code[i]] || '–')}</span></span><span style="text-align:right"><b class="num">${u(dl.temperature_2m_min[i])}° / ${u(dl.temperature_2m_max[i])}°</b><br><span class="mute">${fmt(dl.precipitation_sum[i], 1)} mm${dl.precipitation_probability_max[i] != null ? ` (${u(dl.precipitation_probability_max[i])} %)` : ''} · ${u(dl.wind_speed_10m_max[i])} kn (raf. ${u(dl.wind_gusts_10m_max[i])}) ${wxArrow(dl.wind_direction_10m_dominant[i])} ${wxDir(dl.wind_direction_10m_dominant[i])}${dl.cloud_cover_mean[i] != null ? ` · ☁ ${u(dl.cloud_cover_mean[i])} %` : ''}</span></span></div>`).join('');
+      const rows = dl.time.map((t, i) => `<div class="hrow"><span><b style="text-transform:capitalize">${esc(new Date(t + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }))}</b><br><span class="mute">${esc(wxSky(dl.weather_code[i], dl.precipitation_sum[i], dl.cloud_cover_mean[i]))}</span></span><span style="text-align:right"><b class="num">${u(dl.temperature_2m_min[i])}° / ${u(dl.temperature_2m_max[i])}°</b><br><span class="mute">${fmt(dl.precipitation_sum[i], 1)} mm${dl.precipitation_probability_max[i] != null ? ` (${u(dl.precipitation_probability_max[i])} %)` : ''} · ${u(dl.wind_speed_10m_max[i])} kn (raf. ${u(dl.wind_gusts_10m_max[i])}) ${wxArrow(dl.wind_direction_10m_dominant[i])} ${wxDir(dl.wind_direction_10m_dominant[i])}${dl.cloud_cover_mean[i] != null ? ` · ☁ ${u(dl.cloud_cover_mean[i])} %` : ''}</span></span></div>`).join('');
       return `${wxHead(p)}${rows}<p class="mute wxh">Min / max · cumul de pluie (probabilité max) · vent max en nœuds · ☁ couverture nuageuse moyenne</p>${foot('semaine du ' + esc(longDate(d.r.a)))}`;
     }
     const today = d.r.a === iso(new Date()), live = today && !!c && c.temperature_2m != null && c.wind_speed_10m != null;
@@ -712,9 +721,11 @@ function wxCursor(i) {
   function loginInit() {
     const l = lastLogin(), coarse = matchMedia('(pointer:coarse)').matches;
     $('#qrCam').classList.toggle('alt', !coarse);
-    if (l.url && !$('#url').value) { $('#url').value = l.url; chosen('', l.url); }
+    const sch = savedSchool() || (l.url ? { name: '', url: l.url } : null);
+    if (sch && !$('#url').value) { $('#url').value = sch.url; chosen(sch.name, sch.url); }
     if (l.id && !$('#id').value) $('#id').value = l.id;
-    setMethod('choice'); // l'écran « Comment te connectes-tu d'habitude ? » s'affiche toujours à l'arrivée (l'identifiant reste pré-rempli)
+    quick(!!sch, sch?.kind);
+    setMethod(sch ? (l.m === 'qr' ? 'qr' : 'credentials') : 'choice'); // établissement inconnu : on demande d'abord la méthode
   }
   $$('#lChoice [data-lm]').forEach((b) => (b.onclick = () => setMethod(b.dataset.lm)));
   $('#lBack').onclick = () => setMethod('choice');
@@ -749,7 +760,6 @@ function wxCursor(i) {
     try {
       const r = await PN.instance(u);
       out.textContent = `${r.name || 'Établissement trouvé'} · comptes : ${r.accounts.join(', ') || '–'}.`; chosen(r.name, u);
-      store.set(LAST, { ...lastLogin(), url: u });
       if (r.cas) setMethod('qr', 'Ton établissement utilise l\'ENT : la connexion par identifiant serait refusée. Utilise le QR code (une seule fois par appareil).');
     } catch (e) { out.textContent = e.message; }
   }
@@ -790,6 +800,34 @@ function wxCursor(i) {
   $('#cityGo').onclick = byCity;
   $('#city').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); byCity(); } };
   $('#schools').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (!b) return; const s = S.schools[+b.dataset.s]; $('#url').value = s.url; $('#schools').textContent = ''; chosen(s.name, s.url); $('#id').focus(); runCheck(); });
+  /* ---------- Établissement mémorisé (conservé après la déconnexion) et lien d'invitation ---------- */
+  const SCHOOL = 'pn-school';
+  const savedSchool = () => { const x = store.get(SCHOOL, null); return x && typeof x.url === 'string' && urlHost(x.url) ? x : null; };
+  // Seules les adresses hébergées par Index Éducation passent dans un lien : un lien piégé ne peut pas pré-remplir un faux serveur.
+  const shareable = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && !x.port && !x.username && x.hostname.endsWith('.index-education.net'); } catch { return false; } };
+  async function invite() {
+    const sch = savedSchool(), link = location.origin + location.pathname + (sch && shareable(sch.url) ? '#etab=' + encodeURIComponent(sch.url) : '');
+    const msg = $('#shareMsg');
+    try {
+      if (navigator.share) await navigator.share({ title: 'EDUNOTA', text: 'Teste EDUNOTA avec ton compte Pronote :', url: link });
+      else { await navigator.clipboard.writeText(link); msg.textContent = 'Lien copié : envoie-le à tes amis.'; }
+    } catch (e) { if (e.name !== 'AbortError') msg.textContent = link; }
+  }
+  // Établissement connu : seuls l'identifiant et le mot de passe (ou le QR code) restent affichés.
+  const quick = (on, kind) => { $('#login').classList.toggle('quick', on); $('#login').classList.toggle('haskind', on && !!kind); if (kind) $('#kind').value = kind; };
+  function forgetSchool() {
+    try { localStorage.removeItem(SCHOOL); } catch { /* ignoré */ }
+    const l = lastLogin(); delete l.url; delete l.id; delete l.m; store.set(LAST, l);
+    $('#url').value = ''; $('#id').value = ''; $('#pw').value = ''; chosen('', ''); quick(false); setMethod('choice');
+  }
+  // Ouverture par un lien d'invitation : établissement pré-rempli, puis vérifié.
+  function fromLink() {
+    const m = /^#etab=(.+)$/.exec(location.hash); if (!m) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    let u = ''; try { u = decodeURIComponent(m[1]); } catch { return; }
+    if (!shareable(u)) return;
+    $('#url').value = u; chosen('', u); quick(true); setMethod('credentials'); runCheck();
+  }
   async function doLogin() {
     if (S.m === 'choice') return;
     err(''); let f;
@@ -807,6 +845,7 @@ function wxCursor(i) {
     catch (e) { clearTimeout(slow); go.disabled = false; go.textContent = 'Se connecter'; return err(e.message + (S.m === 'credentials' ? ' Si ton établissement utilise l\'ENT, utilise plutôt le QR code.' : '')); }
     clearTimeout(slow); go.disabled = false; go.textContent = 'Se connecter';
     store.set(LAST, S.m === 'credentials' ? { m: 'credentials', url: $('#url').value.trim(), id: $('#id').value.trim() } : { ...lastLogin(), m: 'qr' });
+    const used = PN.refresh?.url || f.url || f.qr?.url; if (used) store.set(SCHOOL, { name: U().school || '', url: used, kind: S.m === 'credentials' ? f.kind : undefined });
     $('#pw').value = ''; $('#pin').value = ''; $('#qrText').value = ''; $('#qrOk').textContent = ''; S.qr = null; $('#pw').type = 'password'; camStop(); err('');
     enter();
   }
@@ -814,11 +853,33 @@ function wxCursor(i) {
   $('#login').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); doLogin(); } });
   $('#demo').onclick = async () => { err(''); try { await PN.startDemo(); $('#pw').value = ''; $('#pin').value = ''; $('#qrText').value = ''; S.qr = null; enter(); } catch (e) { err(e.message); } };
 
+  document.addEventListener('click', (e) => { if (e.target.closest('#share')) invite(); });
+  $('#changeSchool').onclick = forgetSchool;
   loginInit();
+  fromLink();
   (async () => { // reprise de session (relais encore ouvert, ou jeton enregistré sur cet appareil)
     const keep = PN.stored(), tried = keep || sessionStorage.getItem('pn-sid');
     if (!tried) return;
     $('#loginErr').textContent = 'Reprise de ta session…';
     try { const u = await PN.resume(); err(''); if (u) enter(); } catch (e) { err(e.code === 'creds' ? 'Reconnexion impossible : reconnecte-toi.' : e.message); }
   })();
+})();
+
+// Menus déroulants : avant l'ouverture, on libère de la place sous le menu pour qu'il s'ouvre toujours vers le bas.
+(() => {
+  if (!CSS.supports('appearance', 'base-select')) return;
+  const reset = () => { document.body.style.paddingBottom = ''; };
+  const room = (e) => {
+    if (e.type === 'keydown' && !['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+    const s = e.target.closest && e.target.closest('select');
+    if (!s) { reset(); return; }
+    if (e.target !== s) return; // clic sur une option : ne rien déplacer
+    const need = Math.min(320, s.options.length * 40 + 16), free = innerHeight - s.getBoundingClientRect().bottom;
+    if (free >= need) return;
+    document.body.style.paddingBottom = need + 'px';
+    scrollBy({ top: need - free, behavior: 'instant' });
+  };
+  document.addEventListener('pointerdown', room, true);
+  document.addEventListener('keydown', room, true);
+  document.addEventListener('change', (e) => { if (e.target.tagName === 'SELECT') reset(); });
 })();
