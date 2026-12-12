@@ -55,10 +55,10 @@ GitHub Pages n'héberge que des fichiers statiques : l'API d'EcoleDirecte bloque
    npm i -g wrangler
    wrangler login
    ```
-   Dans `wrangler.toml`, mets ton adresse GitHub Pages dans `ALLOWED_ORIGIN` (ex. `https://TON-PSEUDO.github.io`), puis `wrangler deploy`. Note l'URL affichée (par exemple `https://edunota.xxx.workers.dev`).
+   Dans `wrangler.toml`, mets ton adresse GitHub Pages dans `ALLOWED_ORIGIN` (ex. `https://edunota.fr`), puis `wrangler deploy`. Note l'URL affichée (par exemple `https://edunota.xxx.workers.dev`).
 4. Dans `public/app.js`, renseigne `WORKER_URL` avec cette URL, puis commit et push.
 
-Sur GitHub Pages, l'adresse racine (`https://TON-PSEUDO.github.io/TON-DEPOT/`) ouvre la page d'accueil EDUNOTA. Le Worker ne sert aucune page : il relaie uniquement les appels à l'API.
+Sur GitHub Pages, l'adresse racine (`https://edunota.fr/`) ouvre la page d'accueil EDUNOTA. Le Worker ne sert aucune page : il relaie uniquement les appels à l'API.
 
 ## Ajouter un autre environnement
 Les cartes de la page d'accueil sont générées depuis le tableau `PLATFORMS` de `edunota.js`. EcoleDirecte et Pronote y sont déjà `'available'`. Pour en ajouter un autre : créer l'objet dans `PLATFORMS`, renseigner son `href` (page d'entrée de son application) et passer son `status` à `'available'` (tant qu'il n'est pas prêt : `'soon'`).

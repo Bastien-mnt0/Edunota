@@ -7,7 +7,8 @@ process.on('uncaughtException', (e) => console.error('Relais : exception non gé
 
 const PORT = process.env.PORT || 8787;
 const HOST = process.env.HOST || '127.0.0.1';
-const ALLOWED = process.env.ALLOWED_ORIGIN || ''; // ex. https://bastien-mnt0.github.io (obligatoire)
+const ALLOWED = process.env.ALLOWED_ORIGIN || ''; // ex. https://edunota.fr (obligatoire) ; plusieurs origines possibles, séparées par des virgules
+const ALLOWED_LIST = ALLOWED.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
 const TRUST_PROXY = process.env.TRUST_PROXY === '1'; // 1 si le relais est derrière un proxy inverse qui pose X-Forwarded-For
 const BASE = 'https://api.ecoledirecte.com';
 const API_VERSION = process.env.ED_VERSION || '4.75.0'; // à ajuster si l'API répond 517
@@ -98,11 +99,13 @@ const MAX_JSON = 1e6;
 const readJson = async (req) => { const c = []; let n = 0; for await (const b of req) { n += b.length; if (n > MAX_JSON) throw Object.assign(new Error('big'), { status: 413 }); c.push(b); } const t = Buffer.concat(c).toString('utf8'); return t ? JSON.parse(t) : {}; };
 
 http.createServer(async (req, res) => {
-  const cors = { 'Access-Control-Allow-Origin': ALLOWED, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Ed-Auth', 'Access-Control-Expose-Headers': 'X-Token', Vary: 'Origin', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+  const reqOrigin = req.headers.origin || '';
+  const allowedOrigin = ALLOWED_LIST.includes(reqOrigin) ? reqOrigin : ALLOWED_LIST[0] || '';
+  const cors = { 'Access-Control-Allow-Origin': allowedOrigin, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Ed-Auth', 'Access-Control-Expose-Headers': 'X-Token', Vary: 'Origin', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
   const reply = (body, status = 200) => { res.writeHead(status, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
   if (req.method === 'GET' && req.url.split('?')[0] === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); return res.end('ok'); } // réveille le relais (offre gratuite) dès l'arrivée sur le site
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
-  if (!ALLOWED || req.headers.origin !== ALLOWED) return reply({ error: 'origine refusée' }, 403);
+  if (!ALLOWED_LIST.length || !ALLOWED_LIST.includes(reqOrigin)) return reply({ error: 'origine refusée' }, 403);
   const ip = (TRUST_PROXY && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress || 'inconnu';
   const tooMany = () => reply({ error: 'Trop de requêtes : réessaie dans un instant' }, 429);
   const { pathname, searchParams } = new URL(req.url, 'http://x');

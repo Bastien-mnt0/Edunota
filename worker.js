@@ -84,11 +84,13 @@ const limited = (ip, bucket, max, ms) => {
 
 export default {
   async fetch(req, env) {
-    const allowed = env.ALLOWED_ORIGIN || '';
+    const allowedList = (env.ALLOWED_ORIGIN || '').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
+    const reqOrigin = req.headers.get('Origin') || '';
+    const allowed = allowedList.includes(reqOrigin) ? reqOrigin : allowedList[0] || '';
     const cors = { 'Access-Control-Allow-Origin': allowed, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Ed-Auth', 'Access-Control-Expose-Headers': 'X-Token', Vary: 'Origin', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
     const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    if (!allowed || req.headers.get('Origin') !== allowed) return reply({ error: 'origine refusée' }, 403);
+    if (!allowedList.length || !allowedList.includes(reqOrigin)) return reply({ error: 'origine refusée' }, 403);
     const { pathname } = new URL(req.url);
     const ip = req.headers.get('CF-Connecting-IP') || 'inconnu', tooMany = () => reply({ error: 'Trop de requêtes : réessaie dans un instant' }, 429);
     try {

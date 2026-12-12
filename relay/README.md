@@ -4,9 +4,9 @@ Remplace le Cloudflare Worker : mêmes routes (`/api/gtk`, `/api/ed`, `/api/ed-f
 
 ## Lancer
 ```
-ALLOWED_ORIGIN=https://bastien-mnt0.github.io node relay.js        # Node 18+
+ALLOWED_ORIGIN=https://edunota.fr node relay.js        # Node 18+
 # ou
-docker build -t edunota-relay . && docker run -d --restart=always -p 127.0.0.1:8787:8787 -e ALLOWED_ORIGIN=https://bastien-mnt0.github.io edunota-relay
+docker build -t edunota-relay . && docker run -d --restart=always -p 127.0.0.1:8787:8787 -e ALLOWED_ORIGIN=https://edunota.fr edunota-relay
 ```
 Place un proxy HTTPS devant (`Caddyfile` fourni). Variables : `ALLOWED_ORIGIN` (obligatoire), `PORT`, `HOST`, `TRUST_PROXY=1` (derrière un proxy), `ED_USER_AGENT`, `ED_VERSION`, `ED_CLOUD_VERSION`.
 

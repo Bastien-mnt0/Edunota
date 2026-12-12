@@ -10,7 +10,7 @@ services:
     startCommand: node relay.js
     envVars:
       - key: ALLOWED_ORIGIN
-        value: https://bastien-mnt0.github.io
+        value: https://edunota.fr,https://www.edunota.fr
       - key: HOST
         value: 0.0.0.0
       - key: TRUST_PROXY

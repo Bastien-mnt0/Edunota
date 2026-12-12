@@ -4,7 +4,7 @@ main = "worker.js"
 compatibility_date = "2026-01-01"
 
 [vars]
-ALLOWED_ORIGIN = "https://bastien-mnt0.github.io"
+ALLOWED_ORIGIN = "https://edunota.fr"
 
 [observability]
 enabled = false

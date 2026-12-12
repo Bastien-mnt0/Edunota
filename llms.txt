@@ -31,10 +31,10 @@ EDUNOTA est entièrement gratuit (aucun paiement, abonnement ou vente de donnée
 
 ## Pages publiques
 
-- [Accueil](https://bastien-mnt0.github.io/Edunota/): présentation et choix de l'espace scolaire
-- [Mentions légales](https://bastien-mnt0.github.io/Edunota/mentions-legales.html)
-- [Politique de confidentialité](https://bastien-mnt0.github.io/Edunota/confidentialite.html)
-- [Conditions générales d'utilisation](https://bastien-mnt0.github.io/Edunota/cgu.html)
+- [Accueil](https://edunota.fr/): présentation et choix de l'espace scolaire
+- [Mentions légales](https://edunota.fr/mentions-legales.html)
+- [Politique de confidentialité](https://edunota.fr/confidentialite.html)
+- [Conditions générales d'utilisation](https://edunota.fr/cgu.html)
 
 ## Limites
 
