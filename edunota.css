@@ -99,3 +99,15 @@ main{max-width:1100px;margin:0 auto;padding:0 20px}
 .legal .todo{background:var(--glow);border-radius:4px;padding:0 4px;font-weight:600}
 .legal .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:16px 0}
 
+
+/* Barres de défilement personnalisées (toute la page, y compris listes et fenêtres) */
+*{scrollbar-width:thin;scrollbar-color:var(--mute) transparent}
+@supports selector(::-webkit-scrollbar){
+  *{scrollbar-width:auto;scrollbar-color:auto}
+  ::-webkit-scrollbar{width:12px;height:12px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--line);border:3px solid transparent;border-radius:99px;background-clip:padding-box;min-height:36px;min-width:36px;transition:background-color .15s}
+  ::-webkit-scrollbar-thumb:hover{background:var(--mute);background-clip:padding-box}
+  ::-webkit-scrollbar-thumb:active{background:var(--accent);background-clip:padding-box}
+  ::-webkit-scrollbar-corner{background:transparent}
+}

@@ -1,6 +1,6 @@
 # EDUNOTA
 
-> EDUNOTA est une plateforme scolaire gratuite, indépendante et non officielle, qui regroupe plusieurs environnements scolaires dans une interface unique. Aujourd'hui, seul EcoleDirecte est disponible ; Pronote est annoncé « bientôt » mais n'est pas disponible.
+> EDUNOTA est une plateforme scolaire gratuite, indépendante et non officielle, qui regroupe plusieurs environnements scolaires dans une interface unique. Aujourd'hui, EcoleDirecte et Pronote sont disponibles.
 
 ## Fonctionnement
 

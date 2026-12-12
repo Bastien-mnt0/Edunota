@@ -459,7 +459,7 @@ async function menuRead(buf, say) {
 function menuDayHtml(day, date, today) {
   const R = day.rows, main = ['entree', 'plat', 'acc', 'dessert'].some((k) => (R[k] || []).length);
   const rows = main ? [['entree', 'Entrée'], ['plat', 'Plat'], ['acc', 'Accompagnement'], ['lait', 'Laitage'], ['dessert', 'Dessert']].filter(([k]) => (R[k] || []).length).map(([k, l]) =>
-    `<div style="display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line)"><span class="mute" style="flex:0 0 7.5em">${l}</span><span style="flex:1">${R[k].map((it) => `<div>${it.bold ? '<b>' + esc(it.text) + '</b>' : esc(it.text)}${it.low ? ' <span class="tag">à vérifier</span>' : ''}</div>`).join('')}</span></div>`).join('') : '<p class="mute">Pas de repas prévu.</p>';
+    `<div class="mrw"><span class="mute">${l}</span><span>${R[k].map((it) => `<div>${it.bold ? '<b>' + esc(it.text) + '</b>' : esc(it.text)}${it.low ? ' <span class="tag">à vérifier</span>' : ''}</div>`).join('')}</span></div>`).join('') : '<p class="mute">Pas de repas prévu.</p>';
   return `<div class="card"${today ? ' style="border-color:var(--accent,currentColor)"' : ''}><h3 style="margin-top:0">${esc(day.name)} ${date.getDate()} ${menuMonth(date)}${today ? ' <span class="tag">aujourd\'hui</span>' : ''}</h3>${rows}</div>`;
 }
 async function loadMenu(force) {
@@ -1658,37 +1658,11 @@ async function msgOpen(id, box) {
 }
 function msgPaint() {
   const tabs = Object.entries(MSG_BOX).map(([k, v]) => `<button type="button" class="pjb" data-mb="${k}"${k === MSG.box ? ' aria-pressed="true"' : ''}>${v}${k === 'received' && MSG.unread ? ` (${MSG.unread})` : ''}</button>`).join('');
-  const lock = '<button type="button" class="pjb" data-mn="1">Nouveau message</button>';
+  const lock = '<button type="button" data-mn="1" style="margin:0 0 0 auto;padding:6px 14px">Nouveau message</button>';
   $('#view').innerHTML = `<div class="card"><div class="sim">${tabs}${lock}</div></div><div class="card">${MSG.list.length ? MSG.list.map((m) => msgRow(m, MSG.box)).join('') : '<p class="mute">Aucun message.</p>'}</div>`;
 }
-// ---------- Envoi de message (phase de test : verrouillé, déverrouillage par code) ----------
-// Doc : docsdirecte.scolup.qzz.io/docs/messages/envoi. Le code n'est pas dans le fichier, seulement son empreinte PBKDF2 ; le déverrouillage n'est valable que pour la session ouverte (mémoire).
-const MSGLOCK = { salt: '5466b9928804d5dee0e92cc8eaaa4bf0', hash: 'a521d10a77717a70aed402a179b4756298f4badefb6b6a3859cb8807f2b99dd3', iter: 100000 };
-async function msgLockHash(text) {
-  const salt = Uint8Array.from(MSGLOCK.salt.match(/../g).map((h) => parseInt(h, 16)));
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(text), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: MSGLOCK.iter }, key, 256);
-  return [...new Uint8Array(bits)].map((x) => x.toString(16).padStart(2, '0')).join('');
-}
-// Déverrouillage dans la fenêtre de rédaction : seul le bouton « Envoyer » est verrouillé
-function msgUnlockInline() {
-  const w = $('#mnUw'); if (!w) return;
-  w.innerHTML = '<label for="muC">Code de déverrouillage</label><div class="sim"><input id="muC" type="password" autocomplete="off" style="flex:1;min-width:0"><button type="button" class="pjb" id="muGo">Valider</button></div><div id="muE" class="err" role="alert"></div>';
-  const go = async () => {
-    $('#muE').textContent = '';
-    try {
-      if (!(window.crypto && crypto.subtle)) throw new Error('Navigateur incompatible');
-      if (await msgLockHash($('#muC').value.trim().toLowerCase()) !== MSGLOCK.hash) throw new Error('Code incorrect.');
-      S.msgOk = true;
-      const b = $('#mnGo'); b.disabled = false; b.removeAttribute('aria-disabled');
-      $('#mnLk').remove(); w.innerHTML = '';
-    } catch (e) { if ($('#muE')) $('#muE').textContent = e.message; }
-  };
-  $('#muGo').onclick = go;
-  $('#muC').onkeydown = (e) => { if (e.key === 'Enter') go(); };
-  $('#muC').focus();
-}
-const msgCan = () => S.msgOk || S.demo; // pas de verrou en démonstration : rien n'est réellement envoyé
+// ---------- Envoi de message ----------
+// Doc : docsdirecte.scolup.qzz.io/docs/messages/envoi.
 const MSG_KINDS = { professeurs: ['Professeurs', 'P'], personnels: ['Personnel', 'A'] };
 const msgName = (c) => [c.civilite, c.prenom, c.nom].filter(Boolean).join(' ');
 const msgMat = (c) => c.matiere || ((c.classes || [])[0] || {}).matiere || (c.fonction && c.fonction.libelle) || '';
@@ -1701,7 +1675,7 @@ async function msgContacts(kind) {
 function msgCompose() {
   S.msgSel = new Map(); S.msgList = [];
   $('#mtitle').textContent = 'Nouveau message';
-  $('#mbody').innerHTML = `<p class="mute"><span class="tag">test</span> ${S.demo ? 'Démonstration : rien n\'est réellement envoyé.' : S.msgOk ? 'Envoi réel : le message part depuis ton compte École Directe.' : 'Tu peux rédiger, mais le bouton « Envoyer » est verrouillé : fonction uniquement en phase de test.'}</p><label for="mnK">Destinataires</label><select id="mnK">${Object.entries(MSG_KINDS).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select><input id="mnQ" placeholder="Filtrer par nom ou matière" aria-label="Filtrer les destinataires" style="margin-top:6px"><div id="mnL" style="max-height:200px;overflow:auto;margin-top:6px"></div><p class="mute" id="mnSel"></p><label for="mnS">Objet</label><input id="mnS" maxlength="150"><label for="mnC">Message</label><textarea id="mnC" rows="6" maxlength="5000"></textarea><div class="sim" style="margin-top:12px"><button type="button" id="mnGo" style="margin:0"${msgCan() ? '' : ' disabled aria-disabled="true" title="Envoi verrouillé : uniquement en test"'}>Envoyer</button>${msgCan() ? '' : '<span id="mnLk" class="sim"><span class="tag">test uniquement</span><button type="button" class="pjb" id="mnUn">Déverrouiller</button></span>'}</div><div id="mnUw"></div><div id="mnE" class="err" role="alert"></div>`;
+  $('#mbody').innerHTML = `<p class="mute">${S.demo ? 'Démonstration : rien n\'est réellement envoyé.' : 'Le message part depuis ton compte École Directe.'}</p><label for="mnK">Destinataires</label><select id="mnK">${Object.entries(MSG_KINDS).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select><input id="mnQ" placeholder="Filtrer par nom ou matière" aria-label="Filtrer les destinataires" style="margin-top:6px"><div id="mnL" style="max-height:200px;overflow:auto;margin-top:6px"></div><p class="mute" id="mnSel"></p><label for="mnS">Objet</label><input id="mnS" maxlength="150"><label for="mnC">Message</label><textarea id="mnC" rows="6" maxlength="5000"></textarea><div class="sim" style="margin-top:12px"><button type="button" id="mnGo" style="margin:0">Envoyer</button></div><div id="mnE" class="err" role="alert"></div>`;
   modal.open(true);
   msgKindLoad();
 }
@@ -1723,7 +1697,6 @@ const msgB64 = (s) => { let b = ''; for (const x of new TextEncoder().encode(s))
 async function msgSend() {
   const sel = [...S.msgSel.values()], subject = $('#mnS').value.trim(), text = $('#mnC').value.trim(), err = $('#mnE'), btn = $('#mnGo');
   err.textContent = '';
-  if (!msgCan()) { err.textContent = 'Envoi verrouillé : uniquement en phase de test.'; return; }
   if (!sel.length || !subject || !text) { err.textContent = 'Choisis au moins un destinataire et renseigne l\'objet et le message.'; return; }
   if (!confirm(`Envoyer ce message à ${sel.length} destinataire${sel.length > 1 ? 's' : ''} ?`)) return;
   const a = CLOUD.acct(), slug = (s) => norm(s).toLowerCase().replace(/ /g, '-'), now = new Date();
@@ -1741,7 +1714,6 @@ async function msgSend() {
   } catch (e) { if (e.message !== 'Session expirée') { err.textContent = e.message; btn.disabled = false; btn.textContent = 'Envoyer'; } else modal.open(false); }
 }
 document.addEventListener('click', (e) => {
-  if (e.target.id === 'mnUn') return msgUnlockInline();
   const n = e.target.closest('[data-mn]'); if (n) return msgCompose();
   if (e.target.id === 'mnGo') msgSend();
 });
