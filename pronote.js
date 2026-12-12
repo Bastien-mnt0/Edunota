@@ -702,7 +702,7 @@ function wxCursor(i) {
     $('#qrCam').classList.toggle('alt', !coarse);
     if (l.url && !$('#url').value) { $('#url').value = l.url; chosen('', l.url); }
     if (l.id && !$('#id').value) $('#id').value = l.id;
-    setMethod(l.m === 'qr' || l.m === 'credentials' ? l.m : 'choice');
+    setMethod('choice'); // l'écran « Comment te connectes-tu d'habitude ? » s'affiche toujours à l'arrivée (l'identifiant reste pré-rempli)
   }
   $$('#lChoice [data-lm]').forEach((b) => (b.onclick = () => setMethod(b.dataset.lm)));
   $('#lBack').onclick = () => setMethod('choice');
