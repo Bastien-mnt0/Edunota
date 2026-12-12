@@ -572,10 +572,22 @@ async function loadNotes() {
 }
 
 const ICON = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 21h18"/><path d="M6 17v-5M10 17V8M14 17v-6M18 17V6"/></svg>';
+// Période affichée par défaut : la plus récente déjà commencée à la date du jour ET contenant des notes,
+// sinon la précédente (ex. : aucune note au 2e trimestre → 1er trimestre).
+function defaultPeriod() {
+  const all = (S.notes.periodes || []).filter((p) => !p.annuel);
+  const main = all.filter((p) => /trimestre|semestre/i.test(p.periode)); // ignore relevés, examens blancs…
+  const list = main.length ? main : all;
+  const noted = new Set((S.notes.notes || []).map((n) => n.codePeriode));
+  const today = iso(new Date());
+  const last = (l) => l.filter((p) => noted.has(p.codePeriode)).pop();
+  const p = last(list.filter((x) => !x.dateDebut || String(x.dateDebut).slice(0, 10) <= today)) || last(list) || list[0];
+  return p ? p.codePeriode : '';
+}
 function renderNotes() {
   S.evList = [];
   const periodes = (S.notes.periodes || []).filter((p) => !p.annuel);
-  if (S.periode === undefined) S.periode = (periodes.find((p) => !p.cloture) || {}).codePeriode || '';
+  if (S.periode === undefined) S.periode = defaultPeriod();
   const notes = (S.notes.notes || []).filter((n) => !S.periode || n.codePeriode === S.periode);
   ST = structure(); S.cur = notes;
   S.subjects = groupBy(notes).map((x, i) => ({ ...x, i, avg: avg(x.notes) }));
@@ -701,7 +713,7 @@ async function loadDash() {
 function renderDash() {
   S.dN ??= 3; const M = buildModel(); S.dScen ??= M.years ? 'hist' : 'trend'; if (S.dScen === 'hist' && !M.years) S.dScen = 'trend';
   const periodes = (S.notes.periodes || []).filter((p) => !p.annuel);
-  if (S.periode === undefined) S.periode = (periodes.find((p) => !p.cloture) || {}).codePeriode || '';
+  if (S.periode === undefined) S.periode = defaultPeriod();
   ST = structure();
   const all = S.notes.notes || [], notes = all.filter((n) => !S.periode || n.codePeriode === S.periode);
   const subs = groupBy(notes).map((x) => ({ ...x, avg: avg(x.notes) }));
@@ -1858,7 +1870,7 @@ async function loadHome() {
   pre.hw.catch(() => {}); // évite une erreur non gérée si les notes échouent d'abord
   await pre.notes;
   const periodes = (S.notes.periodes || []).filter((p) => !p.annuel);
-  if (S.periode === undefined) S.periode = (periodes.find((p) => !p.cloture) || {}).codePeriode || '';
+  if (S.periode === undefined) S.periode = defaultPeriod();
   ST = structure();
   const notes = (S.notes.notes || []).filter((n) => !S.periode || n.codePeriode === S.periode);
   const day = nextSchoolDay(new Date()), dkey = iso(day), isToday = dkey === iso(new Date());
@@ -2149,7 +2161,7 @@ function wxMount(where) {
 function wxSetPlace(p) { S.place = p; S.placeAuto = !!p.auto; if (p.auto) { wxLocP = null; try { localStorage.removeItem('ed-place'); } catch { /* ignoré */ } } else store.set('ed-place', p); modal.open(false); wxLoad(); }
 function wxPlaceModal() {
   $('#mtitle').textContent = 'Localisation météo';
-  $('#mbody').innerHTML = '<label for="wxq">Ville</label><input id="wxq" maxlength="80" autocomplete="off" placeholder="Ex. : La Ciotat, Nice, Paris…"><button type="button" id="wxs">Rechercher</button> <button type="button" id="wxg" class="link">Utiliser ma position</button> <button type="button" id="wxd" class="link">Revenir à Marseille</button><div id="wxr"></div><div id="wxe" class="err" role="alert"></div>';
+  $('#mbody').innerHTML = '<label for="wxq">Ville</label><input id="wxq" maxlength="80" autocomplete="off" placeholder="Ex. : La Ciotat, Nice, Paris…"><div class="sim" style="margin-top:12px"><button type="button" id="wxs" style="margin:0">Rechercher</button><button type="button" id="wxg" class="pjb">Utiliser ma position</button><button type="button" id="wxd" class="pjb">Revenir à Marseille</button></div><div id="wxr"></div><div id="wxe" class="err" role="alert"></div>';
   modal.open(true);
   const go = async () => {
     const q = $('#wxq').value.trim(); if (q.length < 2) return;

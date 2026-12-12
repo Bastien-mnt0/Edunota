@@ -90,6 +90,18 @@
   const view = (html) => { $('#view').innerHTML = html; };
   const periodTabs = (loc, key) => { const p = U().periods[loc]; if (!p || !p.list.length) return ''; const cur = perOf(loc, key); return `<div class="ptabs">${p.list.map((x) => `<button class="ptab" data-pk="${key}" data-p="${esc(x.id)}" aria-pressed="${x.id === cur}">${esc(x.name)}</button>`).join('')}</div>`; };
   const perOf = (loc, key) => { const p = U().periods[loc]; if (!p || !p.list.length) return null; return S.per[key] && p.list.some((x) => x.id === S.per[key]) ? S.per[key] : p.def || p.list[0].id; };
+  // Période des notes par défaut : la plus récente déjà commencée qui contient des notes, sinon la précédente.
+  async function gradesPeriod() {
+    const per = S.per, p = U().periods[198];
+    if (per.g || !p || !p.list.length) return perOf(198, 'g');
+    const main = p.list.filter((x) => /trimestre|semestre/i.test(x.name)), list = main.length ? main : p.list;
+    const today = iso(new Date()), started = list.filter((x) => !x.start || x.start <= today);
+    for (let i = started.length - 1; i >= 0; i--) {
+      const o = await PN.call('overview', { period: started[i].id });
+      if (o.grades.length) return (per.g ||= started[i].id);
+    }
+    return (per.g ||= list[0].id);
+  }
   const kpi = (t, v, s) => `<div class="kpi"><small>${t}</small><b>${v}</b><small>${s || ''}</small></div>`;
   const delta = (v) => `<span class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(v))}</span>`;
   const weekNav = (label, id) => `<div class="nav2"><b>${label}</b><span><button id="${id}t">Aujourd'hui</button><button id="${id}p" aria-label="Semaine précédente">‹</button><button id="${id}n" aria-label="Semaine suivante">›</button></span></div>`;
@@ -139,7 +151,7 @@
   /* ---------- Accueil ---------- */
   async function loadHome() {
     // Affichage progressif : la page apparaît tout de suite et chaque bloc se remplit dès que sa réponse arrive (Pronote traite les appels un par un).
-    const my = S.seq, today = new Date(), day = nextSchoolDay(today), dk = iso(day), isToday = dk === iso(today), tk = iso(today), gp = perOf(198, 'g');
+    const my = S.seq, today = new Date(), day = nextSchoolDay(today), dk = iso(day), isToday = dk === iso(today), tk = iso(today);
     const R = {}, wait = '<p class="mute">Chargement…</p>';
     view(`<div class="hello"><h2>Bonjour ${esc(firstName(U().name))}</h2><div class="mute">${esc(longDate(tk))}</div></div>
       <div class="kpis" id="hk"></div>
@@ -195,7 +207,7 @@
     await Promise.all([
       ask('tt', 16, () => PN.call('timetable', { date: iso(mondayOf(day)) }), ['tt', 'k']),
       ask('hw', 88, () => PN.call('assignments', { from: tk, to: iso(addDays(today, 21)) }), ['hw', 'k']),
-      ask('ov', 198, () => PN.call('overview', { period: gp }), ['ov', 'k']),
+      ask('ov', 198, () => gradesPeriod().then((id) => PN.call('overview', { period: id })), ['ov', 'k']),
       ask('ms', 131, () => PN.call('discussions', {}, 20e3), ['ms']),
       ask('nw', 8, () => PN.call('news'), ['nw']),
     ]);
@@ -207,7 +219,7 @@
   /* ---------- Notes ---------- */
   const evHtml = (x, i, src) => { const n = gnum(x.v) != null, recent = (Date.now() - parse(x.date)) / 864e5 < 7; return `<span class="ev ${recent ? 'new' : ''} ${n ? '' : 'ns'}" role="button" tabindex="0" data-n="${i}" data-src="${src}" title="Détail de l'évaluation">${esc(gtxt(x.v))}${(gnum(x.of) || 20) !== 20 ? `<sub> /${esc(fmt(gnum(x.of), 0))}</sub>` : ''}${(x.coef || 1) !== 1 ? `<sup> (${esc(String(x.coef).replace('.', ','))})</sup>` : ''}</span>`; };
   async function loadNotes() {
-    const pid = perOf(198, 'g'); if (!pid) return view(NOPE);
+    const pid = await gradesPeriod(); if (!pid) return view(NOPE);
     const o = await PN.call('overview', { period: pid }); S.ov = o; S.gl = o.grades;
     const by = {}; o.grades.forEach((x, i) => (by[x.sid] ||= []).push(i));
     const subs = o.subjects.slice(); o.grades.forEach((x) => { if (!subs.some((s) => s.id === x.sid)) subs.push({ id: x.sid, name: x.subject, me: null, cls: null }); });
@@ -245,7 +257,7 @@
 
   /* ---------- Analyse (courbes, prévisions) : même principe que l'environnement École Directe ---------- */
   async function loadDash() {
-    const pid = perOf(198, 'g'); if (!pid) return view(NOPE);
+    const pid = await gradesPeriod(); if (!pid) return view(NOPE);
     const list = (U().periods[198].list || []).filter((p) => !/ann[ée]e/i.test(p.name)), cache = new Map();
     const get = (id) => { if (!cache.has(id)) cache.set(id, PN.call('overview', { period: id })); return cache.get(id); };
     const o = await get(pid); S.ov = o;
@@ -633,7 +645,7 @@ function wxCursor(i) {
   }
   function wxSetPlace(p) { S.place = p; S.placeAuto = !!p.auto; if (p.auto) { wxLocP = null; try { localStorage.removeItem('ed-place'); } catch { /* ignoré */ } } else store.set('ed-place', p); closeModal(); wxLoad(); }
   function wxPlaceModal() {
-    openModal('Localisation météo', '<label for="wxq">Ville</label><input id="wxq" maxlength="80" autocomplete="off" placeholder="Ex. : La Ciotat, Nice, Paris…"><button type="button" id="wxs">Rechercher</button> <button type="button" id="wxg" class="link">Utiliser ma position</button> <button type="button" id="wxd" class="link">Revenir à Marseille</button><div id="wxr"></div><div id="wxe" class="err" role="alert"></div>');
+    openModal('Localisation météo', '<label for="wxq">Ville</label><input id="wxq" maxlength="80" autocomplete="off" placeholder="Ex. : La Ciotat, Nice, Paris…"><div class="sim" style="margin-top:12px"><button type="button" id="wxs" style="margin:0">Rechercher</button><button type="button" id="wxg" class="pjb">Utiliser ma position</button><button type="button" id="wxd" class="pjb">Revenir à Marseille</button></div><div id="wxr"></div><div id="wxe" class="err" role="alert"></div>');
     const go = async () => {
       const q = $('#wxq').value.trim(); if (q.length < 2) return;
       $('#wxe').textContent = ''; $('#wxr').innerHTML = '<p class="mute">Recherche…</p>';
