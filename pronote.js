@@ -527,10 +527,12 @@
 let wxLocP = null, wxD = null;
 function wxLocate() {
   if (!S.placeAuto || !navigator.geolocation) return Promise.resolve(false);
+  // Position demandée une seule fois par onglet, puis réutilisée (effacée à la fermeture de l'onglet).
+  try { const g = JSON.parse(sessionStorage.getItem('ed-geo')); if (g) { S.place = g; return Promise.resolve(true); } } catch { /* ignoré */ }
   return (wxLocP ||= new Promise((ok) => navigator.geolocation.getCurrentPosition(async (pos) => {
     const lat = +pos.coords.latitude.toFixed(3), lon = +pos.coords.longitude.toFixed(3); let name = 'Ma position';
     try { const r = await fetch('https://geo.api.gouv.fr/communes?' + new URLSearchParams({ lat, lon, fields: 'nom', format: 'json' })), c = r.ok && (await r.json())[0]; if (c && c.nom) name = c.nom; } catch { /* nom générique */ }
-    S.place = { name, lat, lon, auto: true }; ok(true);
+    S.place = { name, lat, lon, auto: true }; try { sessionStorage.setItem('ed-geo', JSON.stringify(S.place)); } catch { /* ignoré */ } ok(true);
   }, () => ok(false), { timeout: 8e3, maximumAge: 10 * 60e3 })));
 }
 // Chiffres affichés pour une heure choisie (i) ou, sans curseur (null), pour « maintenant » / la journée.
@@ -652,7 +654,7 @@ function wxCursor(i) {
     }
     wxLoad();
   }
-  function wxSetPlace(p) { S.place = p; S.placeAuto = !!p.auto; if (p.auto) { wxLocP = null; try { localStorage.removeItem('ed-place'); } catch { /* ignoré */ } } else store.set('ed-place', p); closeModal(); wxLoad(); }
+  function wxSetPlace(p) { S.place = p; S.placeAuto = !!p.auto; if (p.auto) { wxLocP = null; try { sessionStorage.removeItem('ed-geo'); localStorage.removeItem('ed-place'); } catch { /* ignoré */ } } else store.set('ed-place', p); closeModal(); wxLoad(); }
   function wxPlaceModal() {
     openModal('Localisation météo', '<label for="wxq">Ville</label><input id="wxq" maxlength="80" autocomplete="off" placeholder="Ex. : La Ciotat, Nice, Paris…"><div class="sim" style="margin-top:12px"><button type="button" id="wxs" style="margin:0">Rechercher</button><button type="button" id="wxg" class="pjb">Utiliser ma position</button><button type="button" id="wxd" class="pjb">Revenir à Marseille</button></div><div id="wxr"></div><div id="wxe" class="err" role="alert"></div>');
     const go = async () => {
