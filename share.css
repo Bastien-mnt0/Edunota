@@ -1,0 +1,16 @@
+/* Panneau de partage : en bas de l'écran sur mobile, centré sur PC */
+.shsheet{box-sizing:border-box;width:min(520px,100%);max-width:100%;padding:14px 8px 10px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px}
+.shsheet::backdrop{background:rgba(0,0,0,.55)}
+html:has(.shsheet[open]),html:has(.shsheet[open]) body{overflow:hidden}
+.shhead{display:flex;align-items:center;justify-content:space-between;padding:0 10px 12px}
+.shsheet .shclose{margin:0;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--p2);color:var(--ink)}
+.shrow{display:flex;overflow-x:auto;gap:2px;padding:2px}
+.shsheet .shitem{flex:1 0 76px;display:flex;flex-direction:column;align-items:center;gap:8px;margin:0;padding:4px 0;background:none;border:0;color:var(--ink);font:inherit;font-size:.78rem;font-weight:500;line-height:1.25;text-align:center;text-decoration:none;cursor:pointer}
+.shico{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--p2)}
+.shico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.shmsg{min-height:1.5em;margin:8px 10px 0;font-size:.82rem;text-align:center;overflow-wrap:anywhere}
+@media (max-width:760px){.shsheet{width:100%;margin:auto 0 0;border-width:1px 0 0;border-radius:18px 18px 0 0;padding-bottom:max(12px,env(safe-area-inset-bottom))}}
+/* Logos fournis : le fichier sert de masque, il prend ainsi la couleur du texte (lisible en clair comme en sombre) */
+.shlogo{width:24px;height:24px;background:currentColor;-webkit-mask:var(--logo) center/contain no-repeat;mask:var(--logo) center/contain no-repeat}
+.shlogo.instagram{--logo:url(share-instagram.svg)}
+.shlogo.whatsapp{--logo:url(share-whatsapp.svg)}

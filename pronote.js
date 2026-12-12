@@ -805,13 +805,9 @@ function wxCursor(i) {
   const savedSchool = () => { const x = store.get(SCHOOL, null); return x && typeof x.url === 'string' && urlHost(x.url) ? x : null; };
   // Seules les adresses hébergées par Index Éducation passent dans un lien : un lien piégé ne peut pas pré-remplir un faux serveur.
   const shareable = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && !x.port && !x.username && x.hostname.endsWith('.index-education.net'); } catch { return false; } };
-  async function invite() {
+  function invite() {
     const sch = savedSchool(), link = location.origin + location.pathname + (sch && shareable(sch.url) ? '#etab=' + encodeURIComponent(sch.url) : '');
-    const msg = $('#shareMsg');
-    try {
-      if (navigator.share) await navigator.share({ title: 'EDUNOTA', text: 'Teste EDUNOTA avec ton compte Pronote :', url: link });
-      else { await navigator.clipboard.writeText(link); msg.textContent = 'Lien copié : envoie-le à tes amis.'; }
-    } catch (e) { if (e.name !== 'AbortError') msg.textContent = link; }
+    openShare(link, 'Teste EDUNOTA avec ton compte Pronote :');
   }
   // Établissement connu : seuls l'identifiant et le mot de passe (ou le QR code) restent affichés.
   const quick = (on, kind) => { $('#login').classList.toggle('quick', on); $('#login').classList.toggle('haskind', on && !!kind); if (kind) $('#kind').value = kind; };

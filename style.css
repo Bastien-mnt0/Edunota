@@ -115,6 +115,10 @@ td.r{text-align:right}
  #school{display:none}
  .side{position:fixed;top:0;left:0;bottom:0;z-index:3;margin-top:0;width:240px;align-self:auto;height:auto;overflow-y:auto;transform:translateX(-100%);transition:transform .2s}
  .side.open{transform:none;box-shadow:4px 0 24px rgba(0,0,0,.35)}
+ /* Menu ouvert : la page ne défile plus, sinon la barre du navigateur se replie et décale le menu et le voile */
+ html:has(.side.open),html:has(.side.open) body{overflow:hidden;overscroll-behavior:none}
+ .side{bottom:auto;height:100dvh;overscroll-behavior:contain}
+ .scrim{bottom:auto;height:100lvh;touch-action:none}
  main{padding:0 12px 12px}
  .ptitle{margin:14px 0 8px}
  .ptabs{flex-wrap:nowrap;overflow-x:auto}
@@ -287,7 +291,7 @@ main:focus{outline:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 .demobar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding:8px 12px;border:1px dashed var(--accent);border-radius:8px;background:color-mix(in srgb,var(--accent) 10%,transparent);font-size:.84rem}
 .demobar b{color:var(--accent-t)}
-.demobar button{margin:0 0 0 auto;padding:4px 12px;background:var(--p2);color:var(--ink);border:1px solid var(--line);font-size:.8rem}
+.demobar button{margin:0 0 0 auto;min-height:32px;padding:4px 12px;background:var(--p2);color:var(--accent-t);border:1px solid var(--accent);font-size:.8rem;font-weight:600}
 
 .pill.demo{border-color:var(--accent);color:var(--accent-t);font-weight:700}
 
@@ -349,4 +353,10 @@ input[type=checkbox]:disabled{opacity:.5;cursor:default}
   .hshare button.share{width:42px;height:42px;padding:0}
   .hshare button.share span{display:none}
   .hshare .mute{max-width:45vw;text-align:right;overflow-wrap:anywhere}
+}
+/* Démo sur mobile : boutons « Lancer » et « Quitter » sous le texte, à gauche */
+@media (max-width:760px){
+  #login .demobar{margin:16px 0;padding:12px}
+  .demobar span{flex-basis:100%}
+  .demobar button{margin:0}
 }

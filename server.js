@@ -156,7 +156,7 @@ http.createServer(async (req, res) => {
       return res.end(Buffer.from(await out.res.arrayBuffer()));
     }
     if (req.method === 'GET') {
-      const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon' };
+      const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
       const p = new URL(req.url, 'http://x').pathname, name = p === '/' ? 'index.html' : path.basename(p), file = path.join(__dirname, 'public', name);
       if (!types[path.extname(name)] || !fs.existsSync(file)) return send(res, 404, 'introuvable', 'text/plain');
       const buf = fs.readFileSync(file), h = { 'Content-Type': types[path.extname(name)], 'Cache-Control': 'public, max-age=300' };

@@ -2217,11 +2217,6 @@ restore();
 })();
 
 // Partage : uniquement le lien de la page École Directe (aucune donnée du compte).
-document.addEventListener('click', async (e) => {
-  if (!e.target.closest('#share')) return;
-  const url = location.origin + location.pathname, msg = $('#shareMsg');
-  try {
-    if (navigator.share) await navigator.share({ title: 'EDUNOTA', text: 'Teste EDUNOTA avec ton compte EcoleDirecte :', url });
-    else { await navigator.clipboard.writeText(url); msg.textContent = 'Lien copié : envoie-le à tes amis.'; }
-  } catch (err) { if (err.name !== 'AbortError') msg.textContent = url; }
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#share')) openShare(location.origin + location.pathname, 'Teste EDUNOTA avec ton compte EcoleDirecte :');
 });
