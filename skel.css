@@ -1,0 +1,22 @@
+/* Chargement « skeleton » */
+.sk i{display:block;height:12px;margin:10px 0;border-radius:6px;background:linear-gradient(90deg,var(--p2) 25%,var(--line) 50%,var(--p2) 75%) 0 0/200% 100%;animation:sk 1.3s linear infinite}
+.sk i.m{width:75%}.sk i.s{width:45%}.sk i.t{width:35%;height:16px;margin-top:0}
+.sk i.title{width:220px;height:24px}.sk i.big{width:60%;height:26px}
+.sk i.course{height:56px}.sk i.chart{height:240px}
+.sk-bar{display:flex;gap:8px}.sk-bar i.pill{width:96px;height:32px}
+.sk-kpis,.sk-grid,.sk-week{display:grid;gap:12px;margin:12px 0}
+.sk-kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.sk-grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.sk-grid.two{grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}
+.sk-week{grid-template-columns:repeat(5,minmax(130px,1fr));overflow-x:auto}
+.sk-card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.sk>.sk-card{margin:12px 0}
+.sk-row{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line)}.sk-row>div{flex:1}.sk-row:last-child{border:0}
+.sk .sk-row i.btn{flex:none;width:72px;height:26px}
+.sk .compact .sk-row i.m{display:none}
+.sk-tr{display:grid;grid-template-columns:3fr 1fr 1fr 2fr;gap:24px;padding:4px 0;border-bottom:1px solid var(--line)}
+.sk-tabs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sk-kv{display:grid;grid-template-columns:110px 1fr;gap:16px}
+.sk i.date{width:140px}.sk i.select{height:34px}.sk i.gap{visibility:hidden;height:40px}
+.sk-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@keyframes sk{to{background-position:-200% 0}}

@@ -152,7 +152,7 @@
   async function loadHome() {
     // Affichage progressif : la page apparaît tout de suite et chaque bloc se remplit dès que sa réponse arrive (Pronote traite les appels un par un).
     const my = S.seq, today = new Date(), day = nextSchoolDay(today), dk = iso(day), isToday = dk === iso(today), tk = iso(today);
-    const R = {}, wait = '<p class="mute">Chargement…</p>';
+    const R = {}, wait = skel();
     view(`<div class="hello hflex"><div><h2>Bonjour ${esc(firstName(U().name))}</h2><div class="mute">${esc(longDate(tk))}</div></div>${PN.demo ? '' : '<div class="hshare"><button type="button" id="share" class="share" aria-label="Inviter un ami" title="Inviter un ami"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg><span>Inviter un ami</span></button><span id="shareMsg" class="mute" role="status"></span></div>'}</div>
       <div class="kpis" id="hk"></div>
       <div class="hgrid">
@@ -390,7 +390,7 @@
   }
   async function openConv(id) {
     const subj = (S.disc.items.find((x) => x.id === id) || {}).subject || 'Conversation';
-    openModal(subj, '<p class="mute">Chargement…</p>');
+    openModal(subj, skel());
     try {
       const r = await PN.call('messages', { id }, 0);
       openModal(subj, r.messages.map((m) => `<div class="bub"><small>${esc(m.from)}${m.to ? ' → ' + esc(m.to) : ''} · ${esc(longDate(m.date))} ${esc(hhmm(m.date))}</small><div class="msgb" style="white-space:pre-line">${esc(textOf(m.html))}</div>${filesHtml(m.files)}</div>`).join('') + (r.canReply && U().can.discuss ? `<div class="replybox"><label for="rtext">Répondre</label><textarea id="rtext" rows="4" maxlength="5000"></textarea><button id="rsend" data-conv="${esc(id)}">Envoyer</button><div id="rerr" class="err" role="alert"></div></div>` : ''));
@@ -427,7 +427,7 @@
     if (!PN.user) return;
     S.tab = name; setNav(false); closeModal(); $('#appErr').textContent = '';
     $$('.side [data-tab]').forEach((b) => (b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
-    $('#ptitle').textContent = TITLES[name]; $('#view').innerHTML = '<p class="mute">Chargement…</p>';
+    $('#ptitle').textContent = TITLES[name]; $('#view').innerHTML = skel(name);
     const my = ++S.seq;
     LOADERS[name]().catch((e) => { if (my === S.seq) fail(e); });
     scrollTo(0, 0);
@@ -636,7 +636,7 @@ function wxCursor(i) {
   
   async function wxLoad() {
     const my = ++wxSeq, put = (html) => { if (my === wxSeq && $('#wx')) $('#wx').innerHTML = html; };
-    put(`${wxHead(S.place)}<p class="mute">Chargement…</p>`);
+    put(`${wxHead(S.place)}${skel()}`);
     try { if (S.placeAuto) { put(`${wxHead(S.place)}<p class="mute">Localisation…</p>`); await wxLocate(); } const d = await wxGet(S.place, wxRange()); wxD = { d }; put(wxHtml(d)); }
     catch (e) { put(`${wxHead(S.place)}<p class="mute">${esc(e.message || 'Météo indisponible')}</p><a class="link" href="${wxLink(S.place)}" target="_blank" rel="noopener">Voir sur Windguru ↗</a>`); }
   }

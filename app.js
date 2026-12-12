@@ -128,7 +128,7 @@ const applyTheme = (t) => { document.documentElement.dataset.theme = t; store.se
 applyTheme(store.get('ed-theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 $('#theme').onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 // ---------- Connexion ----------
-function setWho() { $('#demoPill').classList.toggle('hidden', !S.demo); $('#school').textContent = S.school || ''; $('#who').textContent = `${S.eleve.prenom} ${S.eleve.nom || ''}`.trim(); syncDp(); }
+function setWho() { $('#demoPill').classList.toggle('hidden', !S.demo); $('#school').textContent = (S.school || '').replace(/^(.{8,}?)\s*\1/, '$1'); $('#who').textContent = `${S.eleve.prenom} ${S.eleve.nom || ''}`.trim(); syncDp(); }
 // Clés du QCM de sécurité (cn/cv, réutilisables selon la doc) : gardées uniquement avec « Rester connecté », pour un seul identifiant.
 // Elles ne remplacent pas le mot de passe : il reste obligatoire à chaque connexion. Effacées si l'API les refuse.
 const FA_KEY = 'ed-fa';
@@ -265,7 +265,7 @@ function openTab(name) {
   $('#ptitle').textContent = { home: 'Accueil', viescolaire: 'Vie scolaire', dash: 'Analyse', notes: 'Notes et Moyennes', edt: 'Emploi du temps', devoirs: 'Cahier de texte', messages: 'Messagerie', espaces: 'Espaces de travail', cloud: 'Cloud', menu: 'Menu de la cantine', pm: 'Porte-monnaie' }[name];
   document.querySelectorAll('[data-tab]').forEach((b) => (b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $('#appErr').textContent = '';
-  $('#view').innerHTML = '<p class="mute">Chargement…</p>';
+  $('#view').innerHTML = skel(name);
   ({ home: loadHome, viescolaire: loadVie, dash: loadDash, notes: loadNotes, edt: loadEdt, devoirs: loadDevoirs, messages: () => loadMessages(), espaces: () => loadSpaces(), cloud: () => { if (CF.bin) { CF.bin = false; CF.cur = null; } cloud.push(2500, true); return loadFiles(null, !CF.t || Date.now() - CF.t.at > 30e3); }, menu: () => loadMenu(), pm: loadPM })[name]().catch((e) => { $('#view').innerHTML = ''; $('#appErr').textContent = e.message; });
 }
 document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => openTab(b.dataset.tab)));
@@ -472,7 +472,7 @@ async function loadMenu(force) {
   const sel = list.find((x) => x.semaine === S.menuWeek) || list.find((x) => x.semaine === cur) || list.find((x) => menuKey(x.semaine) > menuKey(cur)) || list[list.length - 1];
   S.menuWeek = sel.semaine;
   const i = list.indexOf(sel), go = (w) => { S.menuWeek = w; loadMenu().catch((e) => { $('#appErr').textContent = e.message; }); };
-  $('#view').innerHTML = `<div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="pjb" data-cl="1" id="menuPrev" aria-label="Semaine précédente"${i ? '' : ' disabled'}>‹</button><select id="menuSel" aria-label="Semaine" style="flex:1;min-width:12em">${list.map((x) => `<option value="${x.semaine}"${x === sel ? ' selected' : ''}>${esc(menuLabel(x.semaine))}${x.semaine === cur ? ' (en cours)' : ''}</option>`).join('')}</select><button type="button" class="pjb" data-cl="1" id="menuNext" aria-label="Semaine suivante"${i < list.length - 1 ? '' : ' disabled'}>›</button></div><div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="pjb" data-cl="1" id="menuPdf">Voir le PDF</button><button type="button" class="pjb" data-cl="1" id="menuRe">Relire le PDF</button></div></div><div id="menuBody"><p class="mute" id="menuSay">Chargement…</p></div><div id="menuBox"></div>`;
+  $('#view').innerHTML = `<div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="pjb" data-cl="1" id="menuPrev" aria-label="Semaine précédente"${i ? '' : ' disabled'}>‹</button><select id="menuSel" aria-label="Semaine" style="flex:1;min-width:12em">${list.map((x) => `<option value="${x.semaine}"${x === sel ? ' selected' : ''}>${esc(menuLabel(x.semaine))}${x.semaine === cur ? ' (en cours)' : ''}</option>`).join('')}</select><button type="button" class="pjb" data-cl="1" id="menuNext" aria-label="Semaine suivante"${i < list.length - 1 ? '' : ' disabled'}>›</button></div><div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="pjb" data-cl="1" id="menuPdf">Voir le PDF</button><button type="button" class="pjb" data-cl="1" id="menuRe">Relire le PDF</button></div></div><div id="menuBody"><p class="mute" id="menuSay">Chargement…</p>${skel()}</div><div id="menuBox"></div>`;
   $('#menuSel').onchange = (e) => go(+e.target.value);
   $('#menuPrev').onclick = () => go(list[i - 1].semaine);
   $('#menuNext').onclick = () => go(list[i + 1].semaine);
@@ -1557,7 +1557,7 @@ async function openCourse(i) {
   const date = c.start_date.slice(0, 10), my = (S.mseq = (S.mseq || 0) + 1);
   const head = `<p class="mute">${esc(longDate(date))} · ${esc(c.start_date.slice(11, 16))} - ${esc(c.end_date.slice(11, 16))}${edtTag(c) ? ` · <b class="${c.isAnnule ? 'dn' : ''}">${edtTag(c).toLowerCase()}</b>` : ''}<br>${esc(c.prof || '')}${room(c.salle) ? ' · ' + esc(room(c.salle)) : ''}${edtNote(c) ? '<br>' + esc(edtNote(c)) : ''}</p>`;
   $('#mtitle').textContent = c.text || c.matiere || 'Cours';
-  $('#mbody').innerHTML = head + '<p class="mute">Chargement…</p>';
+  $('#mbody').innerHTML = head + skel();
   modal.open(true);
   let items = [];
   try { items = (await hwDay(date)).filter((m) => hasWork(m) && sameSubject(m, c)).map(todo); } catch {}
@@ -1688,7 +1688,7 @@ function msgClean(html) {
 }
 async function msgOpen(id, box) {
   $('#mtitle').textContent = 'Message';
-  $('#mbody').innerHTML = '<p class="mute">Chargement…</p>';
+  $('#mbody').innerHTML = skel();
   modal.open(true);
   try {
     const r = await api(`${msgBase()}/messages/${encodeURIComponent(id)}.awp?verbe=get&mode=${box === 'sent' ? 'expediteur' : 'destinataire'}`, { anneeMessages: '' });
@@ -1727,7 +1727,7 @@ function msgCompose() {
 }
 async function msgKindLoad() {
   const box = $('#mnL'); if (!box) return;
-  box.innerHTML = '<p class="mute">Chargement…</p>';
+  box.innerHTML = skel();
   try { S.msgList = await msgContacts($('#mnK').value); msgListPaint(); }
   catch (e) { if (e.message !== 'Session expirée' && $('#mnL')) $('#mnL').innerHTML = `<div class="err" role="alert">${esc(e.message)}</div>`; }
 }
@@ -1756,7 +1756,7 @@ async function msgSend() {
     if (r.code !== 200) throw new Error(r.message || 'Envoi refusé (code ' + r.code + ')');
     modal.open(false);
     MSG.box = 'sent';
-    if (S.tab === 'messages') { $('#view').innerHTML = '<p class="mute">Message envoyé. Chargement…</p>'; await loadMessages(); }
+    if (S.tab === 'messages') { $('#view').innerHTML = '<p class="mute">Message envoyé.</p>' + skel('messages'); await loadMessages(); }
   } catch (e) { if (e.message !== 'Session expirée') { err.textContent = e.message; btn.disabled = false; btn.textContent = 'Envoyer'; } else modal.open(false); }
 }
 document.addEventListener('click', (e) => {
@@ -1778,7 +1778,7 @@ async function loadMessages() {
   if (S.tab === 'messages') msgPaint();
 }
 document.addEventListener('click', (e) => {
-  const mb = e.target.closest('[data-mb]'); if (mb) { MSG.box = mb.dataset.mb; $('#view').innerHTML = '<p class="mute">Chargement…</p>'; loadMessages().catch((err) => { $('#view').innerHTML = ''; $('#appErr').textContent = err.message; }); return; }
+  const mb = e.target.closest('[data-mb]'); if (mb) { MSG.box = mb.dataset.mb; $('#view').innerHTML = skel('messages'); loadMessages().catch((err) => { $('#view').innerHTML = ''; $('#appErr').textContent = err.message; }); return; }
   const m = e.target.closest('[data-m]'); if (m) msgOpen(m.dataset.m, m.dataset.box || 'received');
 });
 document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-m]')) { e.preventDefault(); msgOpen(e.target.dataset.m, e.target.dataset.box || 'received'); } });
@@ -1872,7 +1872,7 @@ function wsDetail(ws) {
 async function wsBrowse(folder) {
   const ws = WS.cur; if (!ws) return;
   const box = $('#wsc'); if (!box) return;
-  box.innerHTML = '<p class="mute">Chargement…</p>';
+  box.innerHTML = skel();
   try {
     const root = await wsRoot(ws);
     let trail = wsTrail(root, folder);
@@ -2185,7 +2185,7 @@ function wxHtml(d) {
 
 async function wxLoad() {
   const my = ++wxSeq, put = (html) => { if (my === wxSeq && $('#wx')) $('#wx').innerHTML = html; };
-  put(`${wxHead(S.place)}<p class="mute">Chargement…</p>`);
+  put(`${wxHead(S.place)}${skel()}`);
   try { if (S.placeAuto) { put(`${wxHead(S.place)}<p class="mute">Localisation…</p>`); await wxLocate(); } const d = await wxGet(S.place, wxRange()); wxD = { d }; put(wxHtml(d)); }
   catch (e) { put(`${wxHead(S.place)}<p class="mute">${esc(e.message || 'Météo indisponible')}</p><a class="link" href="${wxLink(S.place)}" target="_blank" rel="noopener">Voir sur Windguru ↗</a>`); }
 }
