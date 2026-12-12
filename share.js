@@ -24,14 +24,14 @@ window.openShare = (url, text) => {
     }</div><p class="shmsg" role="status"></p>`;
   document.body.append(box);
   const msg = box.querySelector('.shmsg');
-  const copy = (done) => navigator.clipboard.writeText(url).then(() => { msg.textContent = done; }, () => { msg.textContent = url; });
+  const copy = (value, done) => navigator.clipboard.writeText(value).then(() => { msg.textContent = done; }, () => { msg.textContent = value; });
 
   box.addEventListener('click', async (e) => {
     const id = e.target.closest('[data-sh]')?.dataset.sh;
     if (e.target === box || id === 'close') return box.close(); // clic sur le voile ou la croix
-    if (id === 'copy') copy('Lien copié.');
-    // Instagram n'accepte pas de message pré-rempli depuis le web : on copie le lien, puis Instagram s'ouvre.
-    if (id === 'insta') copy('Lien copié : colle-le dans un message Instagram.');
+    if (id === 'copy') copy(url, 'Lien copié.');
+    // Instagram n'accepte pas de message pré-rempli depuis le web : on copie l'invitation complète, puis Instagram s'ouvre.
+    if (id === 'insta') copy(full, 'Message copié : colle-le dans une conversation Instagram.');
     if (id === 'all') {
       try { await navigator.share({ title: 'EDUNOTA', text, url }); box.close(); }
       catch (err) { if (err.name !== 'AbortError') msg.textContent = url; }
