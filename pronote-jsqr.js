@@ -1,4 +1,4 @@
-/* jsQR 1.4.0 — Copyright (c) Cozmo Wolf — Apache License 2.0 (texte : pronote-jsqr.LICENSE.txt) — https://github.com/cozmo/jsQR — contenu inchangé, servi par EDUNOTA pour lire les QR codes Pronote dans le navigateur. */
+/* jsQR 1.4.0 — Copyright (c) Cozmo Wolf — Apache License 2.0 (texte : THIRD_PARTY_NOTICES.md et pronote-jsqr.LICENSE) — https://github.com/cozmo/jsQR — contenu inchangé, servi par EDUNOTA pour lire les QR codes Pronote dans le navigateur. */
 (function webpackUniversalModuleDefinition(root, factory) {
 	if(typeof exports === 'object' && typeof module === 'object')
 		module.exports = factory();

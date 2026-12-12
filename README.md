@@ -60,13 +60,17 @@ GitHub Pages n'héberge que des fichiers statiques : l'API d'EcoleDirecte bloque
 
 Sur GitHub Pages, l'adresse racine (`https://TON-PSEUDO.github.io/TON-DEPOT/`) ouvre la page d'accueil EDUNOTA. Le Worker ne sert aucune page : il relaie uniquement les appels à l'API.
 
-## Ajouter Pronote plus tard
-Les cartes de la page d'accueil sont générées depuis le tableau `PLATFORMS` de `edunota.js`. Pour activer Pronote : passer son `status` de `'soon'` à `'available'` et renseigner son `href` (page d'entrée de son application). Un nouvel environnement s'ajoute de la même façon, avec une entrée de plus dans le tableau.
+## Ajouter un autre environnement
+Les cartes de la page d'accueil sont générées depuis le tableau `PLATFORMS` de `edunota.js`. EcoleDirecte et Pronote y sont déjà `'available'`. Pour en ajouter un autre : créer l'objet dans `PLATFORMS`, renseigner son `href` (page d'entrée de son application) et passer son `status` à `'available'` (tant qu'il n'est pas prêt : `'soon'`).
 
 ## À savoir
 - Tes identifiants passent par ton relais (Worker ou `relay/`) pour aller chez EcoleDirecte : n'en donne pas l'accès à d'autres personnes. Ils ne sont jamais enregistrés (seul l'identifiant peut être mémorisé sur l'appareil, jamais le mot de passe).
 - EcoleDirecte peut bloquer les adresses de Cloudflare (protection anti-robot) ou changer son API sans prévenir. Si le Worker échoue, le mode local reste possible.
 - La synchronisation entre appareils (états et urgences des devoirs, devoirs personnels) utilise le fichier `edunota.json` du dossier « EDUNOTA », à la racine de ton cloud École Directe. L'onglet Cloud n'affiche et ne modifie que « MON CLOUD EDUNOTA », jamais ce fichier.
-- Les messages sont en lecture seule et leur contenu est nettoyé avant affichage (pas de scripts ni d'images distantes).
+- Le contenu des messages est nettoyé avant affichage (pas de scripts ni d'images distantes). L'envoi d'un message depuis École Directe demande une confirmation avant chaque envoi.
 - Si la messagerie ou le cloud cessent de répondre, la version d'API utilisée par le relais est peut-être à ajuster (`API_VERSION` pour la messagerie, `CLOUD_VERSION` pour le cloud, dans `server.js` et `worker.js`).
 - Projet indépendant, non affilié à EcoleDirecte ni à Pronote ; vérifie que cet usage est compatible avec leurs conditions d'utilisation.
+
+## Licences
+- **EDUNOTA** : licence [PolyForm Noncommercial 1.0.0](LICENSE) (usage non commercial).
+- **Composants tiers** : ils gardent leur propre licence, détaillée dans [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Aujourd'hui : [jsQR](https://github.com/cozmo/jsQR) 1.4.0 (Apache-2.0, texte dans [`pronote-jsqr.LICENSE`](pronote-jsqr.LICENSE)), qui lit les QR codes de connexion Pronote.
