@@ -5,13 +5,13 @@
   const RELAY = ['localhost', '127.0.0.1'].includes(location.hostname) ? '' : 'https://edunota-relay.onrender.com'; // en local : server.js (même adresse) ; en ligne : relais
   // Réveille le relais (offre gratuite : il s'endort après inactivité) dès l'arrivée sur la page, pendant que l'élève saisit ses informations.
   try { fetch(RELAY + '/healthz', { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(() => {}); } catch {}
-  const KEEP = 'pn-refresh', DEVICE = 'pn-device', SID = 'pn-sid', RES = 'pn-res';
+  const KEEP = 'pn-refresh', DEVICE = 'pn-device', SID = 'pn-sid', RES = 'pn-res', CHILD = 'pn-child'; // CHILD : rang du dernier enfant consulté (compte parent), sur cet appareil
   const jget = (st, k) => { try { const v = st.getItem(k); return v == null ? null : JSON.parse(v); } catch { return null; } };
   const jset = (st, k, v) => { try { st.setItem(k, JSON.stringify(v)); } catch {} };
   const jdel = (st, k) => { try { st.removeItem(k); } catch {} };
 
   class PNError extends Error { constructor(message, code, status) { super(message); this.code = code; this.status = status; } }
-  const PN = { demo: false, sid: null, user: null, refresh: null, keep: false, memo: new Map(), onExpired: () => {} };
+  const PN = { demo: false, sid: null, user: null, refresh: null, keep: false, memo: new Map(), denied: new Set(), onExpired: () => {} };
 
   const device = () => { let d = jget(localStorage, DEVICE); if (typeof d !== 'string' || !/^[0-9a-f-]{36}$/i.test(d)) { d = crypto.randomUUID(); jset(localStorage, DEVICE, d); } return d; };
 
@@ -32,15 +32,21 @@
     PN.refresh = { url: r.url, username: r.username, token: r.token, kind: r.kind };
     if (PN.keep) jset(localStorage, KEEP, PN.refresh); else jdel(localStorage, KEEP);
   }
-  async function login(mode, f, keep) {
+  async function login(mode, f, keep, restore = true) {
     PN.demo = false; PN.memo.clear(); PN.keep = !!keep;
+    if (mode !== 'token') PN.denied.clear();
+    if (mode !== 'token') jdel(localStorage, CHILD); // nouvelle connexion : on ne reprend pas l'enfant d'un autre compte
     const body = { mode, deviceUUID: device(), kind: Number(f.kind) || 6 };
     if (mode === 'qr') Object.assign(body, { qr: f.qr, pin: f.pin });
     else if (mode === 'credentials') Object.assign(body, { url: f.url, username: f.username, password: f.password });
     else Object.assign(body, { url: f.url, username: f.username, token: f.token });
     const r = await post('/api/pn/login', body);
     PN.sid = r.sid; jset(sessionStorage, SID, r.sid); remember(r.refresh);
-    return setUser(r.user);
+    let u = setUser(r.user);
+    // Compte parent : on rouvre l'enfant consulté en dernier
+    const i = jget(localStorage, CHILD);
+    if (restore && Number.isInteger(i) && i > 0 && i < u.resources.length && i !== u.res) { try { u = setUser(await post('/api/pn/use', { sid: PN.sid, index: i })); } catch { /* on reste sur le premier enfant */ } }
+    return u;
   }
   const stored = () => { const r = jget(localStorage, KEEP); return r && typeof r.url === 'string' && typeof r.username === 'string' && typeof r.token === 'string' ? r : null; };
   async function resume() { // 1) session du relais encore ouverte  2) jeton enregistré sur l'appareil
@@ -53,7 +59,7 @@
   async function relogin() {
     if (!PN.refresh) throw new PNError('Session expirée : reconnecte-toi.', 'expired', 401);
     const idx = PN.user ? PN.user.res : 0, r = PN.refresh;
-    reloginP ||= login('token', { url: r.url, username: r.username, token: r.token, kind: r.kind }, PN.keep).then(async (u) => { if (idx) setUser(await post('/api/pn/use', { sid: PN.sid, index: idx })); return u; }).finally(() => { reloginP = null; });
+    reloginP ||= login('token', { url: r.url, username: r.username, token: r.token, kind: r.kind }, PN.keep, false).then(async (u) => { if (idx) setUser(await post('/api/pn/use', { sid: PN.sid, index: idx })); return u; }).finally(() => { reloginP = null; });
     return reloginP;
   }
   let lastRelogin = 0;
@@ -72,23 +78,31 @@
   async function call(op, params = {}, ttl = 45e3) {
     const key = op + JSON.stringify(params), hit = PN.memo.get(key);
     if (hit && Date.now() - hit.at < ttl) return hit.v;
-    const v = PN.demo ? await window.PronoteDemo.data(op, params) : await secured(() => post('/api/pn/data', { sid: PN.sid, op, ...params }));
+    if (PN.denied.has(op)) throw new PNError('Pronote refuse l\'accès à cette information avec ce compte.', 'denied', 403);
+    let v;
+    try { v = PN.demo ? await window.PronoteDemo.data(op, params) : await secured(() => post('/api/pn/data', { sid: PN.sid, op, ...params })); }
+    catch (e) { // Pronote ferme la session après un refus d'accès : on ne redemande pas la même opération (sinon boucle de reconnexions)
+      if (e.status === 403 && !e.code && /^Pronote refuse/.test(e.message)) { PN.denied.add(op); console.warn('EDUNOTA : Pronote refuse l\'opération', op); }
+      throw e;
+    }
     PN.memo.set(key, { v, at: Date.now() });
     return v;
   }
   const forget = (op) => { for (const k of [...PN.memo.keys()]) if (!op || k.startsWith(op)) PN.memo.delete(k); };
   async function use(index) {
-    PN.memo.clear();
+    PN.memo.clear(); PN.denied.clear();
     if (PN.demo) return setUser(window.PronoteDemo.use(index));
-    return setUser(await secured(() => post('/api/pn/use', { sid: PN.sid, index })));
+    const u = setUser(await secured(() => post('/api/pn/use', { sid: PN.sid, index })));
+    if (u.res > 0) jset(localStorage, CHILD, u.res); else jdel(localStorage, CHILD);
+    return u;
   }
   async function file(a) {
     if (PN.demo) return window.PronoteDemo.file(a);
     return secured(() => post('/api/pn/file', { sid: PN.sid, url: a.u }, { blob: true }));
   }
   async function logout() { // déconnexion complète : relais, jeton, identifiant d'appareil, caches
-    const sid = PN.sid; PN.sid = null; PN.user = null; PN.refresh = null; PN.keep = false; PN.memo.clear(); PN.demo = false;
-    jdel(localStorage, KEEP); jdel(localStorage, DEVICE); jdel(sessionStorage, SID); jdel(sessionStorage, RES);
+    const sid = PN.sid; PN.sid = null; PN.user = null; PN.refresh = null; PN.keep = false; PN.memo.clear(); PN.denied.clear(); PN.demo = false;
+    jdel(localStorage, KEEP); jdel(localStorage, DEVICE); jdel(localStorage, CHILD); jdel(sessionStorage, SID); jdel(sessionStorage, RES);
     if (sid) { try { await post('/api/pn/logout', { sid }, { timeout: 8e3 }); } catch {} }
   }
   async function startDemo() {

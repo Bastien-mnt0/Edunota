@@ -29,6 +29,15 @@ const loadPawnote = () => {
   // Même cause côté catégories : Pronote n'envoie pas toujours « listeCategories » (compte sans actualités, nouveau format) → « reading 'V' ».
   const CAT_OLD = 'const t=e.listeCategories.V.map(Vs);';
   if (out.includes(CAT_OLD)) out = out.replace(CAT_OLD, 'const t=((e.listeCategories||{}).V||[]).map(Vs);'); else console.error('Pawnote : correctif des catégories non appliqué (code différent).');
+  // Compte parent : Pawnote 1.6.2 ne désigne l'enfant consulté que dans l'emploi du temps. Les autres onglets (notes, devoirs, vie scolaire…) partent sans enfant : Pronote répond « accès refusé » puis ferme la session (d'où les erreurs 403 puis « Session expirée »). On ajoute donc l'enfant sélectionné (« membre ») à la signature de chaque requête d'un onglet.
+  const REQ_OLD = 'process(){this.session.information.order++;const e=this.generateOrder()';
+  const REQ_NEW = 'process(){{const ss=this.session,rr=ss.userResource,kk=W(ss).signature,gg=this.data&&this.data[kk];if(ss.information&&ss.information.accountKind===7&&rr&&gg&&typeof gg==="object"&&gg.onglet!==undefined&&!gg.membre)gg.membre={N:rr.id,G:rr.kind,L:rr.name};}this.session.information.order++;const e=this.generateOrder()';
+  if (!out.includes(REQ_OLD)) throw new Error('Pawnote : version inattendue, le correctif du compte parent ne peut pas être appliqué (vérifie la version installée : 1.6.2).');
+  out = out.replace(REQ_OLD, REQ_NEW);
+  // Page de connexion absente : Pawnote lève toujours « page introuvable », même quand Pronote a suspendu l'adresse IP ou que le site est indisponible. On distingue ces cas.
+  const PAGE_OLD = 'if(!r)throw new b;try{';
+  const PAGE_NEW = 'if(!r){if(/adresse IP[^<]{0,40}suspendue/i.test(a))throw new g;if(a.includes("momentan")&&a.includes("indisponible"))throw new w;if(a.includes("pas disponible"))throw new w;throw new b}try{';
+  if (out.includes(PAGE_OLD)) out = out.replace(PAGE_OLD, PAGE_NEW); else console.error('Pawnote : correctif de la page de connexion non appliqué (code différent).');
   const m = new Module(file, module);
   m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file));
   m._compile(out + '\nexports.__solveChallenge=we;', file);
@@ -94,7 +103,7 @@ const fixInstancePage = (url, text) => (/\/mobile\.[a-z]+\.html$/i.test(url.path
 // Fetcher passé à Pawnote : une seule origine par session (celle de l'établissement), redirections revalidées.
 const makeFetcher = (allowedHosts) => {
   let origin = null;
-  return async (req) => {
+  const fetcher = async (req) => {
     let url = new URL(req.url.href || req.url), method = req.method || 'GET', body = req.content;
     const headers = req.headers instanceof Headers ? Object.fromEntries(req.headers) : { ...(req.headers || {}) };
     for (let hop = 0; hop < 6; hop++) {
@@ -103,10 +112,13 @@ const makeFetcher = (allowedHosts) => {
       const r = await rawRequest(url, { method, headers, body });
       const loc = r.headers.get('location');
       if (r.status >= 300 && r.status < 400 && loc && (req.redirect || 'follow') === 'follow') { url = new URL(loc, url); if (r.status !== 307 && r.status !== 308) { method = 'GET'; body = undefined; } continue; }
-      return { status: r.status, content: fixInstancePage(url, r.buf.toString('utf8')), headers: r.headers };
+      const text = r.buf.toString('utf8');
+      fetcher.last = { path: url.pathname, status: r.status, len: r.buf.length, version: /PRONOTE \d+\.\d+\.\d+/.test(text), start: /Start\s*\(/.test(text), title: ((/<title>([^<]{0,80})/i.exec(text) || [])[1] || '').trim(), text: text.length < 6000 ? text.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '' }; // aucun contenu de page n'est conservé
+      return { status: r.status, content: fixInstancePage(url, text), headers: r.headers };
     }
     throw new Error('trop de redirections');
   };
+  return fetcher;
 };
 
 /* ---------- Sessions en mémoire ---------- */
@@ -268,16 +280,26 @@ async function doLogin(b, ip, limited) {
   const mine = [...sessions].filter(([, e]) => e.ip === ip).sort((x, y) => x[1].last - y[1].last);
   while (mine.length >= PER_IP) drop(mine.shift()[0]);
   while (sessions.size >= MAX_SESSIONS) drop(sessions.keys().next().value);
-  const s = P.createSessionHandle(makeFetcher());
+  const fetcher = makeFetcher(), s = P.createSessionHandle(fetcher);
   let r;
   try {
     if (mode === 'credentials') r = await P.loginCredentials(s, { url, kind, username: String(b.username), password: b.password, deviceUUID: b.deviceUUID });
     else if (mode === 'token') r = await P.loginToken(s, { url, kind, username: String(b.username), token: b.token, deviceUUID: b.deviceUUID });
     else r = await P.loginQrCode(s, { deviceUUID: b.deviceUUID, pin: String(b.pin), qr });
-  } catch (err) { throw explain(err); }
+  } catch (err) {
+    if (err && err.name === 'PageUnavailableError') {
+      console.error('Pronote : page de connexion illisible | compte', kind, '|', JSON.stringify(fetcher.last || null));
+      if (kind === P.AccountKind.PARENT && mode !== 'qr') {
+        // Le plus souvent : l'établissement n'a pas ouvert l'accès mobile (ou aucun espace) aux parents
+        try { const i = await P.instance(url, makeFetcher()); if (!i.accounts.some((a) => a.kind === P.AccountKind.PARENT)) throw new Fail('Cet établissement ne propose pas d\'espace Parents sur Pronote.', 400, 'url'); } catch (e2) { if (e2 instanceof Fail) throw e2; }
+        throw new Fail('Pronote ne renvoie pas la page de connexion mobile des comptes parents : ton établissement n\'a peut-être pas activé l\'accès mobile pour les parents. Vérifie auprès de la vie scolaire.', 502, 'url');
+      }
+    }
+    throw explain(err);
+  }
   const sid = crypto.randomBytes(24).toString('base64url');
   P.startPresenceInterval(s);
-  const e = { s, ip, last: Date.now(), cache: { _: [] }, disc: null, memo: new Map() };
+  const e = { s, ip, born: Date.now(), last: Date.now(), cache: { _: [] }, disc: null, memo: new Map() };
   sessions.set(sid, e);
   return { sid, refresh: { url: r.url, username: r.username, token: r.token, kind: r.kind }, user: userInfo(e) };
 }
@@ -321,9 +343,17 @@ async function handle(ctx) {
     }
     return reply({ error: 'introuvable' }, 404);
   } catch (err) {
-    const f = explain(err);
+    let f = explain(err);
+    if (f.status === 403 && !f.code && typeof b.op === 'string' && /^Pronote refuse/.test(f.message)) f = new Fail(f.message.replace(/\.$/, '') + ' (' + b.op.slice(0, 30) + ').', 403); // le nom de l'opération aide à comprendre ce qui est refusé
     if (f.status >= 500 || f.code === 'url' || f.code === 'creds') console.error('Pronote :', pathname, typeof b.op === 'string' ? b.op : '', '->', (err && err.name) || 'Error', f.status, err instanceof TypeError ? String(err.message).slice(0, 120) + ' @ ' + lineOf(err) : (err instanceof Fail ? String(err.message).slice(0, 60) : String((err && err.message) || '').slice(0, 60))); // type, message et pile (noms de fonctions) : jamais d'identifiant ni de contenu
-    if (f.code === 'expired') { const sid = sidOf(b); if (sid) drop(sid); }
+    if (f.status === 403 && !f.code && b && typeof b.op === 'string') { const x = sessions.get(sidOf(b)); console.error('Pronote : accès refusé pour', b.op, '| compte', x ? x.s.information.accountKind : '?', '| rang', x ? x.s.user.resources.indexOf(x.s.userResource) : '?'); }
+    if (f.code === 'expired') {
+      const sid = sidOf(b), x = sid && sessions.get(sid);
+      // Diagnostic (aucune donnée personnelle) : quelle opération a provoqué l'expiration, quel âge avait la session, quel type de compte (6 élève, 7 parent) et quel enfant
+      if (x) console.error('Pronote : expiration pendant', pathname, typeof b.op === 'string' ? b.op : '', '| session de', Math.round((Date.now() - (x.born || x.last)) / 1e3), 's | compte', x.s.information.accountKind, '| rang', x.s.user.resources.indexOf(x.s.userResource), '| origine', (err && err.name) || 'Error', '@', lineOf(err));
+      else console.error('Pronote : session inconnue du relais (redémarré ou expirée) pour', pathname, typeof b.op === 'string' ? b.op : '');
+      if (sid) drop(sid);
+    }
     return reply({ error: f.message, code: f.code }, f.status);
   }
 }

@@ -153,7 +153,7 @@
     // Affichage progressif : la page apparaît tout de suite et chaque bloc se remplit dès que sa réponse arrive (Pronote traite les appels un par un).
     const my = S.seq, today = new Date(), day = nextSchoolDay(today), dk = iso(day), isToday = dk === iso(today), tk = iso(today);
     const R = {}, wait = skel();
-    view(`<div class="hello hflex"><div><h2>Bonjour ${esc(firstName(U().name))}</h2><div class="mute">${esc(longDate(tk))}</div></div>${PN.demo ? '' : '<div class="hshare"><button type="button" id="share" class="share" aria-label="Inviter un ami" title="Inviter un ami"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg><span>Inviter un ami</span></button><span id="shareMsg" class="mute" role="status"></span></div>'}</div>
+    view(`<div class="hello hflex"><div><h2>Bonjour ${esc(firstName(U().name))}</h2><div class="mute">${esc(longDate(tk))}</div>${isParent() && child() ? `<div class="mute">Suivi de <b>${esc(child().name)}</b>${child().cls ? ' · ' + esc(child().cls) : ''}</div>` : ''}</div>${PN.demo ? '' : '<div class="hshare"><button type="button" id="share" class="share" aria-label="Inviter un ami" title="Inviter un ami"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg><span>Inviter un ami</span></button><span id="shareMsg" class="mute" role="status"></span></div>'}</div>
       <div class="kpis" id="hk"></div>
       <div class="hgrid">
         <div class="panel"><h3>${isToday ? "Aujourd'hui" : 'Prochain jour de cours : ' + esc(longDate(dk))}</h3><div id="hc">${wait}</div>${has(16) ? '<button class="link" data-go="edt">Emploi du temps →</button>' : ''}</div>
@@ -681,7 +681,9 @@ function wxCursor(i) {
   syncSport();
 
   /* ---------- Bouton « DP » (demi-pensionnaire) : affiche ou masque l'onglet Menu, réglage mémorisé pour chaque élève ---------- */
-  const dpKey = () => 'pn-dp:' + (U() ? U().name || U().res || '' : '');
+  const isParent = () => !!U() && U().kind === 7;
+  const child = () => { const u = U(); return u && u.resources ? u.resources[u.res] || u.resources[0] || null : null; };
+  const dpKey = () => 'pn-dp:' + (U() ? U().name || U().res || '' : '') + (isParent() && child() ? ':' + (child().id || child().name || '') : ''); // compte parent : un réglage par enfant
   const dpOn = () => store.get(dpKey(), true) !== false;
   function syncDp() {
     const avail = !!U() && has(NEED.menu), on = avail && dpOn(), b = $('#dp'), t = $('.side [data-tab=menu]');
@@ -694,7 +696,8 @@ function wxCursor(i) {
 
   /* ---------- Connexion ---------- */
   function enter() {
-    const u = U(); $('#who').textContent = u.name; $('#school').textContent = u.school;
+    const u = U(); $('#who').textContent = (isParent() ? 'Parent · ' : '') + u.name; $('#school').textContent = u.school;
+    const one = $('#childOne'), ch = child(); one.classList.toggle('hidden', !(isParent() && u.resources.length === 1 && ch)); one.textContent = ch ? (ch.name + (ch.cls ? ' · ' + ch.cls : '')) : '';
     const sel = $('#child'); sel.classList.toggle('hidden', u.resources.length < 2); sel.innerHTML = u.resources.map((r) => `<option value="${r.i}" ${r.i === u.res ? 'selected' : ''}>${esc(r.name)}${r.cls ? ' · ' + esc(r.cls) : ''}</option>`).join('');
     $$('.side [data-tab]').forEach((b) => b.classList.toggle('hidden', !!NEED[b.dataset.tab] && !has(NEED[b.dataset.tab])));
     $('#demoPill').classList.toggle('hidden', !PN.demo);
@@ -840,10 +843,10 @@ function wxCursor(i) {
     }
     const go = $('#go'); go.disabled = true; go.textContent = 'Connexion…'; const slow = setTimeout(() => err('Le relais se réveille : cela peut prendre jusqu\'à une minute…'), 6e3);
     try { await PN.login(S.m, f, $('#keep').checked); }
-    catch (e) { clearTimeout(slow); go.disabled = false; go.textContent = 'Se connecter'; return err(e.message + (S.m === 'credentials' ? ' Si ton établissement utilise l\'ENT, utilise plutôt le QR code.' : '')); }
+    catch (e) { clearTimeout(slow); go.disabled = false; go.textContent = 'Se connecter'; return err(e.message + (S.m === 'credentials' ? (e.code === 'creds' ? ' Vérifie aussi le type de compte (Élève ou Parent).' : '') + ' Si ton établissement utilise l\'ENT, utilise plutôt le QR code.' : '')); }
     clearTimeout(slow); go.disabled = false; go.textContent = 'Se connecter';
     store.set(LAST, S.m === 'credentials' ? { m: 'credentials', url: $('#url').value.trim(), id: $('#id').value.trim() } : { ...lastLogin(), m: 'qr' });
-    const used = PN.refresh?.url || f.url || f.qr?.url; if (used) store.set(SCHOOL, { name: U().school || '', url: used, kind: S.m === 'credentials' ? f.kind : undefined });
+    const used = PN.refresh?.url || f.url || f.qr?.url; if (used) store.set(SCHOOL, { name: U().school || '', url: used, kind: PN.refresh && PN.refresh.kind ? String(PN.refresh.kind) : S.m === 'credentials' ? f.kind : undefined });
     $('#pw').value = ''; $('#pin').value = ''; $('#qrText').value = ''; $('#qrOk').textContent = ''; S.qr = null; $('#pw').type = 'password'; camStop(); err('');
     enter();
   }

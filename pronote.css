@@ -375,7 +375,6 @@ input[type=checkbox]:disabled{opacity:.5;cursor:default}
 }
 /* Connexion rapide : identifiant et mot de passe seuls */
 #login.quick :is(#lBack,label[for=city],#geo,.sel,#schools,#urlBox,#chkOut){display:none}
-#login.quick.haskind :is(label[for=kind],#kind){display:none}
 #login:not(.quick) #changeSchool{display:none}
 #changeSchool{margin-top:10px}
 .hello.hflex{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
