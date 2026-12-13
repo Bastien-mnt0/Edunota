@@ -51,6 +51,7 @@ const sess = {
   clear() { for (const name of ['sessionStorage', 'localStorage']) { try { window[name].removeItem(SESS); } catch {} } purgeHist(); if (window.Fam) Fam.clear('ed'); },
 };
 function restore() {
+  if (window.Fam && Fam.wantsAdd()) return sess.clear();
   const v = sess.load();
   if (!v) { if (window.Fam) Fam.clear('ed'); return purgeHist(); }
   if (Date.now() - v.at > 12 * 3600e3 || !(v.e || []).length) return sess.clear(); // inactif depuis plus de 12 h

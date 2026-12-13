@@ -11,6 +11,11 @@
     try { history.replaceState(null, '', location.pathname + location.search); } catch {}
     return Number(m[1]);
   };
+  const wantsAdd = () => {
+    if (location.hash !== '#add') return false;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+    return true;
+  };
   const opt = (value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; return o; };
   const refresh = ({ sys, on, cur, pick }) => {
     const el = document.getElementById('fam'), other = sys === 'ed' ? 'pn' : 'ed';
@@ -29,8 +34,8 @@
       const [s, i] = el.value.split(':');
       if (s === sys) { pick(Number(i)); return; }
       el.value = sys + ':' + cur;
-      location.href = SYS[s === 'add' ? i : s].page + (s === 'add' ? '' : '#c=' + i);
+      location.href = SYS[s === 'add' ? i : s].page + (s === 'add' ? '#add' : '#c=' + i);
     };
   };
-  window.Fam = { set, clear, refresh, takeHash };
+  window.Fam = { set, clear, refresh, takeHash, wantsAdd };
 })();

@@ -868,6 +868,7 @@ function wxCursor(i) {
   loginInit();
   fromLink();
   (async () => { // reprise de session (relais encore ouvert, ou jeton enregistré sur cet appareil)
+    if (window.Fam && Fam.wantsAdd()) { Fam.clear('pn'); await PN.logout(); return; }
     const keep = PN.stored(), tried = keep || sessionStorage.getItem('pn-sid');
     if (!tried) return;
     $('#loginErr').textContent = 'Reprise de ta session…';
