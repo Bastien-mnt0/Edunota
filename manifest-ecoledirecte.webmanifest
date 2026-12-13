@@ -1,7 +1,7 @@
 {
   "id": "ecoledirecte.html",
-  "name": "EDUNOTA — École Directe",
-  "short_name": "EDUNOTA ED",
+  "name": "Edunota",
+  "short_name": "Edunota",
   "description": "Tes notes, ton emploi du temps et tes devoirs EcoleDirecte dans un seul espace.",
   "lang": "fr",
   "start_url": "ecoledirecte.html?source=pwa",
