@@ -1,0 +1,34 @@
+/* Écran de lancement (uniquement quand l'application est ouverte depuis l'écran d'accueil) */
+#splash{display:none}
+@media (display-mode:standalone),(display-mode:fullscreen),(display-mode:minimal-ui){
+  #splash{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;position:fixed;inset:0;z-index:99999;background:#0b0e11;opacity:1;transition:opacity .35s ease,visibility .35s;animation:spl-failsafe .01s 8s forwards}
+  #splash.done{opacity:0;visibility:hidden;pointer-events:none}
+  #splash img{width:132px;height:132px;border-radius:30px;animation:spl-in .55s cubic-bezier(.2,.8,.2,1) both}
+  #splash .spl-name{margin:-12px 0 0;font:800 1.05rem/1 Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:.32em;text-indent:.32em;color:#f0b90b;animation:spl-in .55s .1s both}
+  #splash .spl-bar{position:relative;width:112px;height:3px;border-radius:3px;background:#252b34;overflow:hidden;animation:spl-in .55s .15s both}
+  #splash .spl-bar::after{content:"";position:absolute;inset:0;width:45%;border-radius:3px;background:linear-gradient(90deg,#0ecb81,#f0b90b);animation:spl-run 1.1s ease-in-out infinite}
+}
+@keyframes spl-in{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes spl-run{from{transform:translateX(-100%)}to{transform:translateX(230%)}}
+@keyframes spl-failsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
+@media (prefers-reduced-motion:reduce){#splash img,#splash .spl-name,#splash .spl-bar{animation:none}#splash .spl-bar::after{animation:none;width:100%}}
+
+/* Bouton « Installer » (barre du haut) */
+.top .top-install{display:inline-flex;align-items:center;gap:6px;margin:0;height:30px;padding:0 12px;border-radius:99px;font-size:.8rem;font-weight:700;white-space:nowrap}
+.top .top-install.hidden{display:none}
+@media (max-width:420px){.top .top-install span{display:none}.top .top-install{width:34px;padding:0;justify-content:center;border-radius:6px}}
+
+/* Aide d'installation (iPhone / iPad) */
+.inst-back{position:fixed;inset:0;z-index:99998;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}
+.inst-box{width:min(440px,100%);box-sizing:border-box;margin:0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));background:var(--card,#12161c);color:var(--ink,#e6e8ea);border:1px solid var(--line,#252b34);border-radius:14px 14px 0 0}
+.inst-box h3{margin:0 0 10px;font-size:1.05rem}
+.inst-box ol{margin:0 0 6px;padding-left:20px;line-height:1.7}
+.inst-box button{width:100%;margin-top:14px}
+@media (min-width:600px){.inst-back{align-items:center}.inst-box{border-radius:14px}}
+
+/* Bouton « Installer » du menu latéral : juste au-dessus de Déconnexion (la version de la barre du haut sert tant que le menu est caché) */
+body:has(.side:not(.hidden)) .top .top-install{display:none}
+.side .side-install{margin:auto 12px 8px;width:auto;padding:10px 14px;justify-content:center;gap:10px;font-size:.85rem;font-weight:600;color:var(--accent-t);background:none;border:1px solid var(--accent);border-left-width:1px;border-radius:8px}
+.side .side-install.hidden{display:none}
+.side .side-install:not(.hidden)+.logout{margin-top:0}
+@media (min-width:761px) and (max-width:1000px){.side .side-install{margin:auto 8px 8px;padding:10px 0}}
