@@ -7,7 +7,19 @@ User-agent: *
 Disallow: /ecoledirecte.html
 Disallow: /pronote.html
 
-# Robots d'entraînement de modèles d'IA : non autorisés
+# Agents IA déclenchés par un utilisateur et robots de recherche IA : autorisés sur les pages publiques uniquement
+# (un groupe spécifique remplace le groupe « * » : les pages d'application sont donc répétées ici)
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+User-agent: Perplexity-User
+User-agent: PerplexityBot
+Allow: /
+Disallow: /ecoledirecte.html
+Disallow: /pronote.html
+
+# Robots d'entraînement de modèles d'IA : toujours non autorisés
 User-agent: GPTBot
 Disallow: /
 
