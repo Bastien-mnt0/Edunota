@@ -18,6 +18,8 @@ if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches
 document.documentElement.dataset.theme=t})();
 </script>
 <link rel="stylesheet" href="edunota.css?v=2">
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9028c85e-aff6-4339-93c0-45c0710f2c72" data-host-url="https://gateway.umami.is" data-domains="edunota.fr,www.edunota.fr" data-exclude-search="true" data-exclude-hash="true" data-do-not-track="true"></script>
+<script defer src="analytics.js?v=1"></script>
 </head>
 <body>
 <a class="skip" href="#top">Aller au contenu</a>
@@ -29,7 +31,7 @@ document.documentElement.dataset.theme=t})();
 <main id="top">
 <article class="legal">
 <h1>Politique de confidentialité</h1>
-<p class="meta">Dernière mise à jour : 12 décembre 2026</p>
+<p class="meta">Dernière mise à jour : 13 décembre 2026</p>
 
 <div class="box">
 <h2 style="margin-top:0">L'essentiel</h2>
@@ -37,7 +39,7 @@ document.documentElement.dataset.theme=t})();
 <li>EDUNOTA n'a <strong>ni compte, ni base de données</strong> : tes données scolaires ne sont pas enregistrées sur un serveur d'EDUNOTA. Pour Pronote, une session reste seulement <strong>en mémoire du relais</strong> pendant ta visite (20 minutes d'inactivité au maximum), puis elle est supprimée.</li>
 <li>Ton identifiant et ton mot de passe passent par un <strong>relais technique</strong> (hébergé chez Render) pour être envoyés à EcoleDirecte ou à Pronote. Le code du relais ne les enregistre pas (l'hébergeur du relais peut toutefois traiter des données techniques : voir §5). Ton mot de passe n'est jamais mémorisé.</li>
 <li>Ce qui est conservé reste <strong>sur ton appareil</strong> ou dans <strong>ton propre cloud EcoleDirecte</strong>.</li>
-<li>Pas de cookie, pas de publicité, pas de mesure d'audience.</li>
+<li>Pas de cookie, pas de publicité. Une mesure d'audience sans cookie (Umami) compte les visites et quelques actions (voir §4).</li>
 <li>Tu peux tout effacer toi-même (voir « Effacer tes données »).</li>
 </ul>
 </div>
@@ -82,10 +84,13 @@ document.documentElement.dataset.theme=t})();
 <li><strong>Protéger le relais contre les abus</strong> (limitation du nombre de requêtes par adresse IP et du nombre de tentatives de connexion par compte) : intérêt légitime à garder le service et les comptes en sécurité (article 6.1.f du RGPD).</li>
 <li><strong>Utiliser la position de ton appareil pour la météo</strong> : uniquement après ton autorisation dans le navigateur, que tu peux refuser ou retirer à tout moment dans ses réglages (consentement, article 6.1.a du RGPD). Sans position, la météo affiche Marseille ou la ville que tu choisis.</li>
 </ul>
-<p>EDUNOTA n'utilise tes données ni pour de la publicité, ni pour des statistiques d'audience, ni pour des communications, et ne les vend pas. Aucun autre consentement n'est demandé, car aucun autre traitement ne repose dessus.</p>
+<p>EDUNOTA n'utilise tes données ni pour de la publicité, ni pour des communications, et ne les vend pas. Tes données scolaires et tes identifiants ne sont pas envoyés à l'outil de statistiques. La mesure d'audience repose sur l'intérêt légitime d'EDUNOTA à comprendre l'usage du service et à l'améliorer ; tu peux la refuser (§4). Aucun autre consentement n'est demandé, car aucun autre traitement ne repose dessus.</p>
 
 <h2>4. Cookies et stockage local</h2>
-<p>EDUNOTA ne dépose aucun cookie (ni publicitaire, ni de mesure d'audience). Il utilise en revanche le stockage de ton navigateur (<em>sessionStorage</em> et <em>localStorage</em>), qui n'est pas un cookie mais relève des mêmes règles :</p>
+<p>EDUNOTA ne dépose aucun cookie (ni publicitaire, ni de mesure d'audience).</p>
+<p><strong>Statistiques de fréquentation.</strong> EDUNOTA utilise Umami Cloud pour compter les visites, les pages et onglets ouverts, la durée des visites, les clics sur « Installer » et les lancements de la démo. Umami reçoit à cette fin des informations techniques (adresse IP, navigateur, type d'appareil, langue, taille d'écran, page consultée et page de provenance). Le signal « Ne pas me pister » du navigateur est respecté.</p>
+<p><button type="button" id="noStats">Refuser les statistiques sur cet appareil</button></p>
+<p> Il utilise en revanche le stockage de ton navigateur (<em>sessionStorage</em> et <em>localStorage</em>), qui n'est pas un cookie mais relève des mêmes règles :</p>
 <ul>
 <li><strong>Session</strong> (jeton, cookies techniques d'EcoleDirecte, liste des élèves) : <em>sessionStorage</em>, ou <em>localStorage</em> si tu coches « Rester connecté ».</li>
 <li><strong>Identifiant</strong> et <strong>clés du QCM de sécurité</strong> : <em>localStorage</em>, uniquement avec « Rester connecté ».</li>
@@ -102,6 +107,7 @@ document.documentElement.dataset.theme=t})();
 <tr><td>EcoleDirecte (Aplim SAS, RCS 403 315 815)</td><td>Fournisseur de tes données scolaires</td><td>Tes identifiants et toutes les requêtes de l'application</td><td>France : d'après la politique de confidentialité d'Aplim, les données d'EcoleDirecte sont hébergées sur des serveurs situés sur le territoire français.</td></tr>
 <tr><td>Render Services, Inc. (hébergement du relais)</td><td>Relais technique (sous-traitant d'EDUNOTA pour le relais ; Render traite aussi des données techniques pour ses propres besoins)</td><td>Tout ce qui passe entre l'application et EcoleDirecte ou Pronote (le code du relais ne l'enregistre pas, et ne garde les sessions Pronote qu'en mémoire) ; adresse IP</td><td>Société établie aux États-Unis ; serveur situé à Francfort (Allemagne). Garanties de transfert : Render adhère au cadre de protection des données UE–États-Unis (Data Privacy Framework), et son accord de traitement des données intègre les clauses contractuelles types de la Commission européenne. Le relais d'EDUNOTA n'enregistre aucun journal de requêtes ni de contenu : il n'émet, en cas d'erreur seulement, qu'une ligne technique (nom de l'opération et type d'erreur, sans identifiant ni donnée scolaire). Render peut toutefois conserver des journaux techniques de son infrastructure (adresse IP, connexions) aussi longtemps qu'il en a besoin pour faire fonctionner ses systèmes : il ne publie pas de durée précise.</td></tr>
 <tr><td>Pronote (Index Éducation SAS) et serveur Pronote de ton établissement</td><td>Fournisseur de tes données scolaires Pronote ; service de recherche d'établissements par position</td><td>Tes identifiants (ou ton QR code), les requêtes de l'application et, si tu utilises la recherche par position, tes coordonnées</td><td>Selon l'établissement : Pronote est hébergé par Index Éducation ou par une collectivité ou un prestataire choisi par ton établissement. Se reporter à leur politique de confidentialité.</td></tr>
+<tr><td>Umami Software, Inc. (Umami Cloud)</td><td>Mesure d'audience</td><td>Données techniques de visite et noms des actions comptées (§4), conservés 6 mois avec l'offre gratuite</td><td>Entreprise établie aux États-Unis ; les données peuvent être traitées hors de l'Union européenne.</td></tr>
 <tr><td>GitHub, Inc. (GitHub Pages)</td><td>Hébergement des pages du site</td><td>Adresse IP et informations de navigation à chaque visite</td><td>États-Unis. Garanties : GitHub s'appuie sur le cadre de protection des données UE–États-Unis (Data Privacy Framework) et sur les clauses contractuelles types de la Commission européenne.</td></tr>
 <tr><td>cdnjs (Cloudflare) et jsDelivr (Prospect One sp. z o.o.)</td><td>Fournissent les bibliothèques de lecture des menus (pdf.js, tesseract.js), chargées <em>uniquement</em> quand tu ouvres l'onglet Menu. Le menu est lu dans ton navigateur ; tesseract.js télécharge aussi ses fichiers de langue depuis un serveur de données de langue (jsDelivr ou tessdata.projectnaptha.com).</td><td>Adresse IP, navigateur (et, pour les fichiers de langue, le serveur qui les héberge)</td><td>Réseau mondial. cdnjs est exploité par Cloudflare (garanties ci-dessus) ; jsDelivr est exploité par une société établie dans l'Union européenne (Pologne).</td></tr>
 <tr><td>geo.api.gouv.fr (API Géo, service public français)</td><td>Donne le nom de la commune correspondant à ta position, <em>uniquement</em> si tu as activé le Mode Sportif et autorisé la position de l'appareil</td><td>Coordonnées arrondies de ta position, adresse IP</td><td>France</td></tr>

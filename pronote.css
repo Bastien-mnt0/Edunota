@@ -400,3 +400,11 @@ input[type=checkbox]:disabled{opacity:.5;cursor:default}
 }
 
 body.fam #eleve,body.fam #child,body.fam #childOne{display:none!important}
+
+/* Emploi du temps : un espace net entre les cours (bordure transparente, le fond s'arrête avant) */
+.blk{border:solid transparent;border-width:2px 1px;background-clip:padding-box!important;border-radius:7px}
+
+/* Emploi du temps : heures et colonnes tracées de la même façon, au même pixel (haut de chaque heure) */
+.cal .dh{border-bottom:0}
+.cal .dbody{background-image:repeating-linear-gradient(var(--line) 0 1px,transparent 1px var(--px,56px))}
+.cal .hr{border-top:0;background:linear-gradient(var(--line),var(--line)) top/100% 1px no-repeat}

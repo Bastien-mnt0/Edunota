@@ -1929,10 +1929,10 @@ async function loadHome() {
   const nextCtl = entries.find((m) => m.interrogation), nbHw = entries.filter((m) => m.aFaire !== false && !m.interrogation).length;
   const k = (t, v, s) => `<div class="kpi"><small>${t}</small><b>${v}</b><small>${s || ''}</small></div>`;
   const courses = S.edtItems.map((c, i) => {
-    if (c.hide) return '';
+    if (c.hide || isOff(c)) return '';
     const col = c.isAnnule ? 'var(--mute)' : c.color && inkOn(c.color) === '#fff' ? c.color : 'var(--accent)';
     return `<div class="hc ${c.isAnnule ? 'off' : ''} ${c.st ? 'st-' + c.st : ''}" role="button" tabindex="0" data-i="${i}" style="border-left-color:${esc(col)}"><span class="num">${esc(c.start_date.slice(11, 16))} - ${esc(c.end_date.slice(11, 16))}</span><span><b>${esc(c.text)}</b>${edtTag(c) ? `<span class="tag${c.isAnnule ? ' tag-c' : ''}">${edtTag(c)}</span>` : ''}<br><span class="mute">${esc(c.prof || '')}${room(c.salle) ? ' · ' + esc(room(c.salle)) : ''}${edtNote(c) ? '<br>' + esc(edtNote(c)) : ''}</span></span>${badge(c)}</div>`;
-  }).join('') || '<p class="mute">Aucun cours.</p>';
+  }).join('') || `<p class="mute">${S.edtItems.some(isOff) ? 'Congés : pas de cours.' : 'Aucun cours.'}</p>`;
   const days = Object.keys(hw.list).sort().slice(0, 4);
   const det = await Promise.all(days.map(async (d) => [d, (await hwDay(d)).filter(hasWork).map(todo)]));
   const work = det.flatMap(([d, l]) => l.map((t) => ({ ...t, d }))).slice(0, 5).map((t) => `<div class="hrow"><span><b>${esc(t.matiere)}</b>${t.interro ? '<span class="tag tag-c">contrôle</span>' : ''}<br><span class="mute">pour ${esc(longDate(t.d))}${t.text ? ' · ' + esc(t.text.length > 70 ? t.text.slice(0, 70) + '…' : t.text) : ''}</span></span></div>`).join('') || `<p>${NOTHING}</p>`;
@@ -1972,35 +1972,60 @@ function nextSchoolDay(d) {
   return x;
 }
 const weekNo = (d) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7)); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); };
-async function loadEdt() {
+// Période affichée et son titre (connus avant la réponse du serveur)
+function edtRange() {
   const day = S.edtView === 'day', base = nextSchoolDay(new Date());
   const f = new Date(base); f.setDate(f.getDate() + S.dayOff); const focus = iso(f);
   const mon = new Date(day ? f : base); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7) + (day ? 0 : S.week * 7));
   const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  const fr = (d) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  return { day, focus, mon, sun, title: day ? longDate(focus) : `${fr(mon)} – ${fr(sun)} (Semaine ${weekNo(mon)})` };
+}
+// Changement de jour, de semaine ou de vue : seul l'encart de l'emploi du temps passe en skeleton
+function edtReload() {
+  const head = $('#view .nav2');
+  if (!head) { openTab('edt'); return; }
+  const { day, title } = edtRange();
+  $('#appErr').textContent = '';
+  head.querySelector('b').textContent = title;
+  while (head.nextElementSibling) head.nextElementSibling.remove();
+  head.insertAdjacentHTML('afterend', skel(day ? 'edtday' : 'edtweek'));
+  document.querySelectorAll('.subtabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === S.edtView));
+  const seq = edtSeq + 1;
+  loadEdt().catch((e) => { if (seq === edtSeq && S.tab === 'edt') $('#appErr').textContent = e.message; });
+}
+let edtSeq = 0;
+// Congés, vacances et jours fériés : événement typé « CONGE » ou qui couvre toute la grille
+const isOff = (c) => /cong|vacances|f[ée]ri/i.test(c.typeCours || '') || (c.start_date.slice(11, 16) <= '07:00' && c.end_date.slice(11, 16) >= '19:00');
+async function loadEdt() {
+  const seq = ++edtSeq, { day, focus, mon, sun, title } = edtRange();
   const r = await apiCached(`/v3/E/${S.eleve.id}/emploidutemps.awp?verbe=get`, { dateDebut: iso(mon), dateFin: iso(sun), avecTrous: false });
   if (r.code !== 200) throw new Error(r.message || "Impossible de charger l'emploi du temps");
-  await hwList(); S.edtItems = edtPrep(r.data);
+  await hwList();
+  if (seq !== edtSeq || S.tab !== 'edt') return; // réponse dépassée : une autre période ou page a été demandée
+  S.edtItems = edtPrep(r.data);
   const min = (t) => +t.slice(11, 13) * 60 + +t.slice(14, 16);
   const H0 = 7, H1 = 20;
-  const PX = day ? 80 : 56, today = iso(new Date());
+  const PX = day ? 80 : 72, today = iso(new Date());
   const hours = Array.from({ length: H1 - H0 }, (_, k) => `<div class="hr" style="height:${PX}px">${String(H0 + k).padStart(2, '0')}:00</div>`).join('');
   const cols = [...Array(7)].map((_, k) => {
     const d = new Date(mon); d.setDate(mon.getDate() + k); const key = iso(d);
     if (day && key !== focus) return '';
-    const blocks = r.data.filter((c) => !c.hide && c.start_date.slice(0, 10) === key).map((c) => {
+    const items = r.data.filter((c) => !c.hide && c.start_date.slice(0, 10) === key), off = items.find(isOff);
+    const rest = off ? `<div class="off-day"><span>${esc(off.text || off.matiere || 'Congés')}</span></div>` : '';
+    const blocks = rest + items.filter((c) => !isOff(c)).map((c) => {
       const top = ((min(c.start_date) - H0 * 60) / 60) * PX, h = ((min(c.end_date) - min(c.start_date)) / 60) * PX;
       const bg = c.isAnnule ? '#333' : c.color || `hsl(${hue(c.matiere || c.text)} 70% 38%)`;
       return `<div class="blk ${c.st ? 'st-' + c.st : ''}" role="button" tabindex="0" data-i="${r.data.indexOf(c)}" style="top:${top}px;height:${h}px;background:${esc(bg)};color:${inkOn(bg)}">${badge(c)}<b>${esc(c.start_date.slice(11, 16))} - ${esc(c.end_date.slice(11, 16))}${edtTag(c) ? ' · ' + edtTag(c) : ''}</b>${esc(c.text)}<br>${esc(c.prof)}${room(c.salle) ? '<br>' + esc(room(c.salle)) : ''}${edtNote(c) ? '<br><i>' + esc(edtNote(c)) + '</i>' : ''}</div>`;
     }).join('');
     return `<div class="dcol ${key === today ? 'today' : ''}"><div class="dh">${esc(d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))}</div><div class="dbody" style="height:${(H1 - H0) * PX}px;--px:${PX}px">${blocks}</div></div>`;
   }).join('');
-  const fr = (d) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-  $('#view').innerHTML = `<div class="card"><div class="nav2"><b>${day ? esc(longDate(focus)) : `${esc(fr(mon))} – ${esc(fr(sun))} (Semaine ${weekNo(mon)})`}</b><span><button id="tod">Aujourd'hui</button><button id="prev" aria-label="Semaine précédente">‹</button><button id="next" aria-label="Semaine suivante">›</button></span></div><div class="cal"><div class="axis"><div class="dh"></div>${hours}</div>${cols}</div><div class="mute legend"><span><span class="dot ctl">!</span> contrôle</span><span><span class="dot hw"></span> devoir à faire</span><span>Touche un cours pour le détail</span></div></div>`;
-  $('#tod').onclick = () => { S.week = 0; S.dayOff = 0; openTab('edt'); };
-  $('#prev').onclick = () => { day ? S.dayOff-- : S.week--; openTab('edt'); };
-  $('#next').onclick = () => { day ? S.dayOff++ : S.week++; openTab('edt'); };
+  $('#view').innerHTML = `<div class="card"><div class="nav2"><b>${esc(title)}</b><span><button id="tod">Aujourd'hui</button><button id="prev" aria-label="Semaine précédente">‹</button><button id="next" aria-label="Semaine suivante">›</button></span></div><div class="cal"><div class="axis"><div class="dh"></div>${hours}</div>${cols}</div><div class="mute legend"><span><span class="dot ctl">!</span> contrôle</span><span><span class="dot hw"></span> devoir à faire</span><span>Touche un cours pour le détail</span></div></div>`;
+  $('#tod').onclick = () => { S.week = 0; S.dayOff = 0; edtReload(); };
+  $('#prev').onclick = () => { day ? S.dayOff-- : S.week--; edtReload(); };
+  $('#next').onclick = () => { day ? S.dayOff++ : S.week++; edtReload(); };
   $('#view').insertAdjacentHTML('afterbegin', `<div class="subtabs"><button data-v="day" aria-pressed="${day}">JOUR</button><button data-v="week" aria-pressed="${!day}">SEMAINE</button></div>`);
-  document.querySelectorAll('.subtabs button').forEach((b) => (b.onclick = () => { S.edtView = b.dataset.v; openTab('edt'); }));
+  document.querySelectorAll('.subtabs button').forEach((b) => (b.onclick = () => { S.edtView = b.dataset.v; edtReload(); }));
   S.wxR = day ? { a: focus, b: focus, day: true } : { a: iso(mon), b: iso(sun), day: false };
   wxMount('edt');
 }

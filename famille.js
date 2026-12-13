@@ -25,9 +25,21 @@
     el.classList.toggle('hidden', !on);
     if (!on) return;
     el.replaceChildren();
-    const name = (k, s) => k.n + (k.c ? ' · ' + k.c : '') + ' (' + SYS[s].label + ')';
-    mine.forEach((k, i) => el.appendChild(opt(sys + ':' + i, name(k, sys))));
-    if (theirs.length) theirs.forEach((k, i) => el.appendChild(opt(other + ':' + i, name(k, other))));
+    // Liste personnalisée : ce bouton permet de couper un nom long avec « … » sans masquer la flèche
+    if (window.CSS && CSS.supports('appearance', 'base-select')) {
+      const b = document.createElement('button');
+      b.appendChild(document.createElement('selectedcontent'));
+      el.appendChild(b);
+    }
+    // Nom et prénom seuls ; l'école d'origine sert de titre de groupe dans la liste ouverte
+    const group = (s, kids) => {
+      const g = document.createElement('optgroup');
+      g.label = SYS[s].label;
+      kids.forEach((k, i) => g.appendChild(opt(s + ':' + i, k.n)));
+      el.appendChild(g);
+    };
+    if (mine.length) group(sys, mine);
+    if (theirs.length) group(other, theirs);
     else el.appendChild(opt('add:' + other, '+ Enfant sur ' + SYS[other].label));
     el.value = sys + ':' + cur;
     el.onchange = () => {

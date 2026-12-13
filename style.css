@@ -385,3 +385,53 @@ html{scrollbar-gutter:stable;overflow-anchor:none}
 .cdd-l li[aria-selected=true]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent-t);font-weight:700}
 
 body.fam #eleve,body.fam #child,body.fam #childOne{display:none!important}
+
+/* Mobile : l'en-tête tient sur une seule ligne, quelle que soit la longueur des noms */
+@media (max-width:760px){
+  .top{gap:6px;padding:0 8px}
+  .top .burger,.top .icon{flex:none}
+  .top .grow{min-width:0}
+  /* La liste peut rétrécir sans quitter son style personnalisé */
+  .top select{flex:0 1 auto;min-width:0;height:34px;padding-top:4px;padding-bottom:4px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top .pill{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top .pill.demo{flex:none}
+  /* Le nom est déjà dans la liste : la pastille ferait doublon */
+  .top:has(select:not(.hidden)) #who{display:none}
+}
+@media (max-width:760px){
+  /* Une matière au nom long (« Prochain contrôle ») reste dans sa tuile sans l'écraser */
+  .kpi{min-width:0;overflow-wrap:anywhere}
+  .kpis .kpi:nth-child(4):last-child b{font-size:1.15rem;line-height:1.4;margin:4px 0}
+}
+@media (max-width:420px){
+  /* Accueil : horaire au-dessus du cours, le nom de la matière garde toute la largeur */
+  .hc{flex-direction:column;gap:2px}
+  .mrw{grid-template-columns:9.8em minmax(0,1fr)}
+}
+
+/* Titres de groupe des listes déroulantes (« École Directe », « Pronote ») */
+@supports (appearance:base-select){
+  select optgroup{color:var(--mute);font-size:.75rem;font-weight:700;padding-top:4px}
+  select optgroup option{font-size:.9rem}
+}
+/* Liste des enfants : le bouton interne ne garde aucun style propre */
+.top select>button{display:block;flex:0 1 auto;min-width:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;pointer-events:none}
+.top select selectedcontent{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top select::picker-icon{flex:none}
+@media (max-width:760px){
+  /* Vue Semaine : des colonnes lisibles qui défilent de côté, les heures restent visibles */
+  .cal .dcol~.dcol,.cal .dcol:has(~.dcol){min-width:96px}
+  .cal .axis{position:sticky;left:0;z-index:2;background:var(--card)}
+}
+
+/* Emploi du temps : un espace net entre les cours (bordure transparente, le fond s'arrête avant) */
+.blk{border:solid transparent;border-width:2px 1px;background-clip:padding-box!important;border-radius:7px}
+
+/* Emploi du temps : jour de congé, hachures discrètes et libellé visible */
+.off-day{position:absolute;inset:3px;display:flex;justify-content:center;align-items:flex-start;padding:calc(var(--px,56px) + 8px) 4px 0;border:1px dashed var(--line);border-radius:7px;background:repeating-linear-gradient(-45deg,transparent 0 7px,color-mix(in srgb,var(--mute) 12%,transparent) 7px 14px);color:var(--mute);font-size:.75rem;font-weight:700;text-align:center;overflow-wrap:anywhere}
+.off-day span{max-width:100%;padding:3px 8px;background:var(--card);border-radius:6px}
+
+/* Emploi du temps : heures et colonnes tracées de la même façon, au même pixel (haut de chaque heure) */
+.cal .dh{border-bottom:0}
+.cal .dbody{background-image:repeating-linear-gradient(var(--line) 0 1px,transparent 1px var(--px,56px))}
+.cal .hr{border-top:0;background:linear-gradient(var(--line),var(--line)) top/100% 1px no-repeat}

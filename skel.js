@@ -20,6 +20,8 @@
     notes: () => tabs + pills(2) + box(n(11, `<div class="sk-tr">${i('m')}${i('s')}${i('s')}${i('m')}</div>`)),
     competences: () => pills(2) + n(3, card(rows(3, 1))),
     edt: () => tabs + box(i('t') + `<div class="sk-week">${[2, 3, 2, 3, 2].map((k) => `<div>${n(k, i('course'))}${n(1, i('gap'))}${n(2, i('course'))}</div>`).join('')}</div>`),
+    edtweek: () => `<div class="sk-week">${[2, 3, 2, 3, 2].map((k) => `<div>${n(k, i('course'))}${i('gap')}${n(2, i('course'))}</div>`).join('')}</div>`,
+    edtday: () => n(3, i('course')) + i('gap') + n(2, i('course')),
     devoirs: () => box(pills(4)) + n(3, card(rows(1) + pills(3))),
     messages: () => box(pills(3)) + box(rows(9, 1)),
     cours: () => n(3, card(rows(2, 1))),

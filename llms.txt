@@ -7,7 +7,7 @@
 - L'élève se connecte avec son propre compte EcoleDirecte sur la page d'application. EDUNOTA n'a pas de compte propre.
 - Les requêtes passent par un relais technique (hébergé chez Render) vers l'API d'EcoleDirecte. EDUNOTA n'a ni base de données ni stockage serveur : les identifiants et les données scolaires ne sont pas enregistrés côté serveur.
 - Ce qui est conservé reste dans le navigateur de l'utilisateur (stockage local) ou dans son propre cloud EcoleDirecte (dossiers « EDUNOTA » et « MON CLOUD EDUNOTA »).
-- Aucun cookie, aucune publicité, aucune mesure d'audience.
+- Aucun cookie, aucune publicité. Mesure d'audience sans cookie avec Umami.
 
 ## Public
 
@@ -31,10 +31,10 @@ EDUNOTA est entièrement gratuit (aucun paiement, abonnement ou vente de donnée
 
 ## Pages publiques
 
-- [Accueil](https://edunota.fr/): présentation et choix de l'espace scolaire
-- [Mentions légales](https://edunota.fr/mentions-legales.html)
-- [Politique de confidentialité](https://edunota.fr/confidentialite.html)
-- [Conditions générales d'utilisation](https://edunota.fr/cgu.html)
+- [Accueil](https://bastien-mnt0.github.io/Edunota/): présentation et choix de l'espace scolaire
+- [Mentions légales](https://bastien-mnt0.github.io/Edunota/mentions-legales.html)
+- [Politique de confidentialité](https://bastien-mnt0.github.io/Edunota/confidentialite.html)
+- [Conditions générales d'utilisation](https://bastien-mnt0.github.io/Edunota/cgu.html)
 
 ## Limites
 
