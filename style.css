@@ -383,3 +383,5 @@ html{scrollbar-gutter:stable;overflow-anchor:none}
 .cdd-l li{padding:8px 12px;border-radius:6px;font-weight:500;cursor:pointer;white-space:nowrap}
 .cdd-l li:hover{background:var(--p2)}
 .cdd-l li[aria-selected=true]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent-t);font-weight:700}
+
+body.fam #eleve,body.fam #child,body.fam #childOne{display:none!important}

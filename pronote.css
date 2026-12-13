@@ -398,3 +398,5 @@ input[type=checkbox]:disabled{opacity:.5;cursor:default}
   .demobar span{flex-basis:100%}
   .demobar button{margin:0}
 }
+
+body.fam #eleve,body.fam #child,body.fam #childOne{display:none!important}

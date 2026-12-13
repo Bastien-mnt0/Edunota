@@ -48,11 +48,11 @@ const sess = {
     }
     return null;
   },
-  clear() { for (const name of ['sessionStorage', 'localStorage']) { try { window[name].removeItem(SESS); } catch {} } purgeHist(); },
+  clear() { for (const name of ['sessionStorage', 'localStorage']) { try { window[name].removeItem(SESS); } catch {} } purgeHist(); if (window.Fam) Fam.clear('ed'); },
 };
 function restore() {
   const v = sess.load();
-  if (!v) return purgeHist();
+  if (!v) { if (window.Fam) Fam.clear('ed'); return purgeHist(); }
   if (Date.now() - v.at > 12 * 3600e3 || !(v.e || []).length) return sess.clear(); // inactif depuis plus de 12 h
   Object.assign(S, { token: v.t, cookies: v.c || {}, eleves: v.e, keep: v.keep, acc: v.ac || null, school: v.s || '', tab: ['home', 'viescolaire', 'dash', 'notes', 'edt', 'devoirs', 'messages', 'espaces', 'cloud', 'menu', 'pm'].includes(v.a) ? v.a : 'home' });
   S.eleve = S.eleves[v.i] || S.eleves[0];
@@ -129,7 +129,16 @@ applyTheme(store.get('ed-theme', matchMedia('(prefers-color-scheme: dark)').matc
 $('#theme').onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 // ---------- Connexion ----------
 const isParent = () => !!S.acc && S.acc.type !== 'E';
-function setWho() { $('#demoPill').classList.toggle('hidden', !S.demo); $('#school').textContent = (S.school || S.eleve.nomEtablissement || '').replace(/^(.{8,}?)\s*\1/, '$1'); $('#who').textContent = (isParent() ? 'Suivi de ' : '') + `${S.eleve.prenom} ${S.eleve.nom || ''}`.trim(); syncDp(); }
+function famSync() {
+  if (!window.Fam) return;
+  const on = !S.demo && isParent() && !!S.eleves.length;
+  if (on) Fam.set('ed', S.eleves.map((e) => ({ n: `${e.prenom} ${e.nom || ''}`.trim(), c: e.classe && e.classe.libelle ? e.classe.libelle : '' })));
+  const cur = S.eleves.indexOf(S.eleve), pick = (i) => { if (!S.eleves[i]) return; $('#eleve').value = String(i); $('#eleve').dispatchEvent(new Event('change')); };
+  const h = on ? Fam.takeHash() : null;
+  Fam.refresh({ sys: 'ed', on, cur, pick });
+  if (h != null && h !== cur) pick(h);
+}
+function setWho() { $('#demoPill').classList.toggle('hidden', !S.demo); $('#school').textContent = (S.school || S.eleve.nomEtablissement || '').replace(/^(.{8,}?)\s*\1/, '$1'); $('#who').textContent = (isParent() ? 'Suivi de ' : '') + `${S.eleve.prenom} ${S.eleve.nom || ''}`.trim(); syncDp(); famSync(); }
 // Clés du QCM de sécurité (cn/cv, réutilisables selon la doc) : gardées uniquement avec « Rester connecté », pour un seul identifiant.
 // Elles ne remplacent pas le mot de passe : il reste obligatoire à chaque connexion. Effacées si l'API les refuse.
 const FA_KEY = 'ed-fa';

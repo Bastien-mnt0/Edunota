@@ -704,10 +704,19 @@ function wxCursor(i) {
     const old = $('#demoBar'); if (old) old.remove();
     if (PN.demo) $('#app').insertAdjacentHTML('afterbegin', '<div id="demoBar" class="demobar"><span><b>Mode démonstration</b> : élève, notes et messages fictifs. Rien n\'est envoyé ni enregistré.</span><button type="button" id="demoExit">Quitter la démo</button></div>');
     S.per = {}; S.mf = null; S.ds = null; S.ov = null; S.week = 0; S.dayOff = 0; S.rw = 0; S.mw = 0;
-    show('app'); syncDp(); openTab('home');
+    show('app'); syncDp(); famSync(); openTab('home');
+  }
+  function famSync() {
+    if (!window.Fam) return;
+    const u = U(), on = !!u && !PN.demo && isParent() && u.resources.length > 0;
+    if (on) Fam.set('pn', u.resources.map((r) => ({ n: r.name, c: r.cls })));
+    const pick = (i) => { if (!u || !u.resources[i]) return; $('#child').value = String(i); $('#child').dispatchEvent(new Event('change')); };
+    const h = on ? Fam.takeHash() : null;
+    Fam.refresh({ sys: 'pn', on, cur: on ? u.res : 0, pick });
+    if (h != null && h !== u.res) pick(h);
   }
   $('#child').onchange = async (e) => { try { await PN.use(+e.target.value); enter(); } catch (err) { fail(err); } };
-  async function leave(msg) { await PN.logout(); show('login'); $('#loginErr').textContent = msg || ''; setNav(false); }
+  async function leave(msg) { if (window.Fam) Fam.clear('pn'); await PN.logout(); show('login'); $('#loginErr').textContent = msg || ''; setNav(false); }
   $('#logout').onclick = () => leave('');
   document.addEventListener('click', (e) => { if (e.target.closest('#demoExit')) leave(''); });
   PN.onExpired = () => { PN.user = null; show('login'); $('#loginErr').textContent = 'Session expirée : reconnecte-toi.'; closeModal(); };
@@ -862,7 +871,7 @@ function wxCursor(i) {
     const keep = PN.stored(), tried = keep || sessionStorage.getItem('pn-sid');
     if (!tried) return;
     $('#loginErr').textContent = 'Reprise de ta session…';
-    try { const u = await PN.resume(); err(''); if (u) enter(); } catch (e) { err(e.code === 'creds' ? 'Reconnexion impossible : reconnecte-toi.' : e.message); }
+    try { const u = await PN.resume(); err(''); if (u) enter(); else if (window.Fam) Fam.clear('pn'); } catch (e) { err(e.code === 'creds' ? 'Reconnexion impossible : reconnecte-toi.' : e.message); }
   })();
 })();
 
