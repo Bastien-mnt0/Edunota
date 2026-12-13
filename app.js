@@ -128,7 +128,8 @@ const applyTheme = (t) => { document.documentElement.dataset.theme = t; store.se
 applyTheme(store.get('ed-theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 $('#theme').onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 // ---------- Connexion ----------
-function setWho() { $('#demoPill').classList.toggle('hidden', !S.demo); $('#school').textContent = (S.school || '').replace(/^(.{8,}?)\s*\1/, '$1'); $('#who').textContent = `${S.eleve.prenom} ${S.eleve.nom || ''}`.trim(); syncDp(); }
+const isParent = () => !!S.acc && S.acc.type !== 'E';
+function setWho() { $('#demoPill').classList.toggle('hidden', !S.demo); $('#school').textContent = (S.school || S.eleve.nomEtablissement || '').replace(/^(.{8,}?)\s*\1/, '$1'); $('#who').textContent = (isParent() ? 'Suivi de ' : '') + `${S.eleve.prenom} ${S.eleve.nom || ''}`.trim(); syncDp(); }
 // Clés du QCM de sécurité (cn/cv, réutilisables selon la doc) : gardées uniquement avec « Rester connecté », pour un seul identifiant.
 // Elles ne remplacent pas le mot de passe : il reste obligatoire à chaque connexion. Effacées si l'API les refuse.
 const FA_KEY = 'ed-fa';
@@ -154,7 +155,7 @@ async function login(fa = []) {
   const sel = $('#eleve');
   sel.innerHTML = S.eleves.map((e, i) => `<option value="${i}">${esc(e.prenom)} ${esc(e.nom || '')}</option>`).join('');
   sel.classList.toggle('hidden', S.eleves.length < 2);
-  S.eleve = S.eleves[0]; S.notes = null; S.hist = undefined; CF.t = null; CF.cur = null; CF.bin = false; CF.path = []; S.school = acc.nomEtablissement || ''; S.acc = { id: acc.id, type: acc.typeCompte || 'E' }; setWho();
+  S.eleve = S.eleves[0]; S.notes = null; S.hist = undefined; CF.t = null; CF.cur = null; CF.bin = false; CF.path = []; S.school = acc.nomEtablissement || ''; S.acc = { id: acc.id, type: acc.typeCompte || 'E', prenom: acc.prenom || '' }; setWho();
   S.keep = $('#keep').checked; store.set('ed-keep', S.keep); sess.save();
   show('app'); openTab('home'); cloud.push(3000);
 }
@@ -950,7 +951,7 @@ function hwPatch(key, patch) {
 // « Terminé » = « effectué » sur École Directe : le changement d'état est répercuté sur le devoir d'origine (cahierdetexte.awp?verbe=put)
 async function hwEdDone(key, done) {
   const en = (S.hwAll || []).find((x) => x.key === key), id = en && en.idDevoir, h = S.hw;
-  if (id == null || !h) return;
+  if (id == null || !h || isParent()) return;
   const eleve = S.eleve.id;
   try {
     const r = await api(`/v3/Eleves/${eleve}/cahierdetexte.awp?verbe=put`, done ? { idDevoirsEffectues: [Number(id)], idDevoirsNonEffectues: [] } : { idDevoirsEffectues: [], idDevoirsNonEffectues: [Number(id)] });
@@ -1928,7 +1929,7 @@ async function loadHome() {
   S.evList = [];
   const last = notes.filter((n) => toNum(n.valeur) != null).sort((a, b) => String(b.dateSaisie || b.date).localeCompare(String(a.dateSaisie || a.date))).slice(0, 5)
     .map((n) => `<div class="hrow" role="button" tabindex="0" data-n="${evRef(n)}" title="Détail de l'évaluation" style="cursor:pointer"><span><b>${esc(n.libelleMatiere)}</b><br><span class="mute">${esc(n.devoir || '')} · ${esc(longDate(n.date))}</span></span><span class="num" style="color:${color((toNum(n.valeur) / (toNum(n.noteSur) || 20)) * 20)}">${esc(n.valeur)}/${esc(n.noteSur)}</span></div>`).join('') || '<p class="mute">Aucune note pour l\'instant.</p>';
-  $('#view').innerHTML = `<div class="hello hflex"><div><h2>Bonjour ${esc(S.eleve.prenom)}</h2><div class="mute">${esc(longDate(iso(new Date())))}</div></div>${S.demo ? '' : '<div class="hshare"><button type="button" id="share" class="share" aria-label="Inviter un ami" title="Inviter un ami"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg><span>Inviter un ami</span></button><span id="shareMsg" class="mute" role="status"></span></div>'}</div>
+  $('#view').innerHTML = `<div class="hello hflex"><div><h2>Bonjour ${esc(isParent() && S.acc.prenom ? S.acc.prenom : S.eleve.prenom)}</h2><div class="mute">${esc(longDate(iso(new Date())))}</div>${isParent() ? `<div class="mute">Suivi de <b>${esc(S.eleve.prenom)} ${esc(S.eleve.nom || '')}</b>${S.eleve.classe && S.eleve.classe.libelle ? ' · ' + esc(S.eleve.classe.libelle) : ''}</div>` : ''}</div>${S.demo ? '' : '<div class="hshare"><button type="button" id="share" class="share" aria-label="Inviter un ami" title="Inviter un ami"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg><span>Inviter un ami</span></button><span id="shareMsg" class="mute" role="status"></span></div>'}</div>
     <div class="kpis">${k('Moyenne générale', `<span style="color:${color(g)}">${fmt(g)}</span>`, gser.length > 1 ? delta(g - gser[gser.length - 2]) + ' dernière note' : '')}
       ${k('Classe', fmt(cls), g != null && cls != null ? delta(g - cls) + ' vs classe' : '')}
       ${k('Devoirs à faire', nbHw, nbHw ? 'à venir' : nextCtl ? 'Aucun devoir' : NOTHING)}

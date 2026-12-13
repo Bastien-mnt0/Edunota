@@ -85,7 +85,7 @@ const ROUTES = [
   /^\/v3\/eleves\/\d+\/cahierdetexte\/\d{4}-\d{2}-\d{2}\.awp$/i,
   /^\/v3\/(eleves|familles)\/\d+\/messages(\/[\w-]+)?\.awp$/i,
   /^\/v3\/E\/\d+\/(emploidutemps|espacestravail)\.awp$/,
-  /^\/v3\/cloud\/[A-Z]\/[\w-]+(\/visibility)?\.awp$/,
+  /^\/v3\/cloud\/[A-Z0-9]\/[\w-]+(\/visibility)?\.awp$/,
   /^\/v3\/comptes\/detail\.awp$/,
   /^\/v3\/menusRestaurationScolaire\.awp$/,
   /^\/v3\/messagerie\/contacts\/(professeurs|personnels)\.awp$/,
