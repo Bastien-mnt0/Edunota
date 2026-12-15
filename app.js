@@ -151,7 +151,7 @@ const faStore = {
 async function login(fa = []) {
   const res = await api('/v3/login.awp', { identifiant: $('#id').value.trim(), motdepasse: $('#pw').value, isRelogin: false, ...(fa.length ? { cn: fa[0].cn, cv: fa[0].cv } : {}), uuid: '', fa });
   if (res.code === 250) { if (fa.length) faStore.clear(); return startQcm(); } // 250 = QCM exigé (clés absentes ou refusées)
-  if (res.code === 505) throw new Error('Connexion refusée. Va voir tes e-mails : EcoleDirecte t\'a peut-être envoyé un message de sécurité. Clique sur « Autoriser la connexion », puis réessaie. Si tu n\'as reçu aucun e-mail, vérifie ton identifiant et ton mot de passe.');
+  if (res.code === 505) { const e = new Error('Connexion refusée'); e.securityMail = true; throw e; } // mot de passe refusé ou e-mail de sécurité déclenché : popup d'aide (voir mailPopup)
   if (res.code !== 200) throw new Error((res.message || 'Connexion refusée') + ' [étape : connexion, code ' + res.code + '] {' + S.dbg + '}');
   S.t2fa = ''; // connexion terminée : le 2FA-Token ne sert plus
   const acc = res.data.accounts[0];
@@ -219,6 +219,24 @@ $('#demo').onclick = async () => { // bouton « Lancer la démo » : même sessi
   $('#demo').disabled = false;
 };
 document.addEventListener('click', (e) => { if (e.target.closest('#demoExit')) $('#logout').click(); });
+// Popup affichée à la place du message rouge quand la connexion est refusée (code 505) : EcoleDirecte envoie alors un e-mail de sécurité
+const MAIL_MAIN = [['Gmail', 'https://mail.google.com/'], ['iCloud', 'https://www.icloud.com/mail'], ['Outlook / Hotmail', 'https://outlook.live.com/mail/']]; // affichées d'emblée
+const MAIL_MORE = [['Orange', 'https://messagerie.orange.fr/'], ['Yahoo', 'https://mail.yahoo.com/'], ['Free', 'https://zimbra.free.fr/'], ['SFR', 'https://messagerie.sfr.fr/'], ['La Poste', 'https://www.laposte.net/']]; // derrière « Autres messageries »
+const mailChips = (l) => l.map(([n, u]) => `<a class="mailChip" href="${u}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('');
+function mailPopup() {
+  $('#loginErr').textContent = '';
+  $('#mtitle').textContent = 'Vérifie ta boîte mail';
+  $('#mbody').innerHTML = '<p><b>Va d\'abord regarder tes e-mails.</b></p>'
+    + '<p>EcoleDirecte va t\'envoyer un e-mail de sécurité. Il peut mettre <b>30 secondes à 1 minute, parfois plus</b>, à arriver : patiente un peu avant de réessayer.</p>'
+    + '<p>Dans cet e-mail, clique sur « Autoriser la connexion », puis reviens ici et reconnecte-toi.</p>'
+    + '<p>Il faut aussi que ton adresse e-mail soit <b>enregistrée dans la partie « Compte » d\'EcoleDirecte</b> : sinon, tu ne recevras pas cet e-mail.</p>'
+    + '<p class="mute">Rien après quelques minutes ? Regarde dans tes courriers indésirables, puis vérifie ton identifiant et ton mot de passe.</p>'
+    + '<button type="button" id="mailGo" aria-expanded="false" aria-controls="mailBox">Ouvrir ma boîte mail</button>'
+    + '<div id="mailBox" class="hidden"><p class="mute" style="margin:12px 0 6px">Choisis ta messagerie :</p><div class="mailList">' + mailChips(MAIL_MAIN) + '<span id="mailMore" class="hidden">' + mailChips(MAIL_MORE) + '</span><button type="button" id="mailMoreBtn" class="mailChip mailBtnMore" aria-expanded="false" aria-controls="mailMore">Autres messageries</button></div></div>';
+  $('#mailGo').onclick = () => { $('#mailBox').classList.remove('hidden'); $('#mailGo').setAttribute('aria-expanded', 'true'); $('#mailBox a').focus(); };
+  $('#mailMoreBtn').onclick = () => { $('#mailMore').classList.remove('hidden'); $('#mailMoreBtn').remove(); $('#mailMore a').focus(); };
+  modal.open(true);
+}
 async function doLogin() {
   $('#loginErr').textContent = '';
   $('#go').disabled = true;
@@ -232,7 +250,7 @@ async function doLogin() {
     S.cookies = g.cookies || {};
     await login(faStore.get($('#id').value)); // clés du QCM mémorisées : pas de question ; sinon l'API répond 250 et le QCM s'affiche
   }
-  catch (e) { $('#loginErr').textContent = e.message; }
+  catch (e) { if (e && e.securityMail) mailPopup(); else $('#loginErr').textContent = e.message; }
   $('#go').disabled = false;
 }
 $('#go').onclick = doLogin;

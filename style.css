@@ -435,3 +435,4 @@ body.fam #eleve,body.fam #child,body.fam #childOne{display:none!important}
 .cal .dh{border-bottom:0}
 .cal .dbody{background-image:repeating-linear-gradient(var(--line) 0 1px,transparent 1px var(--px,56px))}
 .cal .hr{border-top:0;background:linear-gradient(var(--line),var(--line)) top/100% 1px no-repeat}
+.mailList{margin-top:4px}.mailChip{display:inline-block;margin:0 6px 8px 0;padding:7px 14px;border:1px solid var(--line);border-radius:99px;background:var(--p2);color:var(--ink);font:inherit;font-weight:600;font-size:.85rem;text-decoration:none;cursor:pointer}.mailChip:hover{border-color:var(--accent)}.mailBtnMore{border-style:dashed}
