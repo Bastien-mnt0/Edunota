@@ -1,0 +1,57 @@
+/* Instagram / réseaux : styles communs au site vitrine (edunota.css) et à l'application (style.css).
+   L'icône est le fichier share-instagram.svg, utilisé comme masque : elle prend la couleur du texte. */
+.igico{display:inline-block;flex:none;width:1.25em;height:1.25em;background:currentColor;-webkit-mask:url(share-instagram.svg) center/contain no-repeat;mask:url(share-instagram.svg) center/contain no-repeat}
+:root{--ig:linear-gradient(45deg,#f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%)}
+
+/* Bouton rond dans l'en-tête (toujours visible, même sur mobile) */
+.ig-top{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;margin:0;border-radius:50%;background:var(--ig);color:#fff;transition:transform .12s,box-shadow .15s}
+.ig-top .igico{width:18px;height:18px}
+.ig-top:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(220,39,67,.4)}
+.ig-top:active{transform:scale(.94)}
+.nav .ig-top{margin-left:-8px}
+.nav .ig-top.push{margin-left:auto}
+
+/* Bouton « pilule » */
+.ig-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:12px 22px;border-radius:99px;background:var(--ig);color:#fff;font-weight:700;text-decoration:none;transition:transform .12s,box-shadow .15s}
+.ig-btn:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(220,39,67,.35)}
+.ig-btn:active{transform:scale(.97)}
+
+/* Section Réseaux */
+.social-card{display:flex;align-items:center;gap:22px;padding:26px;background:var(--card);border:1px solid var(--line);border-radius:14px;position:relative;overflow:hidden}
+.social-card::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--ig)}
+.social-card .ig-badge{display:grid;place-items:center;flex:none;width:68px;height:68px;border-radius:18px;background:var(--ig);color:#fff}
+.social-card .ig-badge .igico{width:34px;height:34px}
+.social-card .txt{flex:1;min-width:0}
+.social-card h3{font-size:1.25rem;margin-bottom:4px}
+.social-card p{color:var(--mute);font-size:.96rem}
+.social-card .ig-btn{white-space:nowrap}
+@media (max-width:640px){
+  .social-card{flex-direction:column;align-items:flex-start;text-align:left}
+  .social-card .ig-btn{width:100%}
+}
+
+/* Bandeau compact (pages internes, pied de page de l'application) */
+.social-band{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;margin:34px 0 0;padding:16px 18px;background:var(--card);border:1px solid var(--line);border-radius:12px;text-align:center}
+.social-band span{color:var(--mute);font-size:.92rem}
+.social-band .ig-btn{padding:9px 18px;font-size:.9rem}
+
+/* Lien Instagram du pied de page */
+.flinks a.ig-link{display:inline-flex;align-items:center;gap:7px;text-decoration:none;font-weight:600}
+.flinks a.ig-link .igico{width:1.15em;height:1.15em;color:var(--ink)}
+:root[data-theme=dark] .flinks a.ig-link .igico{color:#fff}
+.flinks a.ig-link span{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+
+/* Application : rangée d'icônes seules (ajouter un réseau = ajouter un <a class="soc" style="--soc:couleur"> dans la rangée) */
+.soc{display:inline-grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:var(--soc,var(--ig));color:#fff;text-decoration:none;transition:transform .12s,box-shadow .15s}
+.soc .igico{width:20px;height:20px}
+.soc:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.soc:active{transform:scale(.94)}
+/* menu latéral : au-dessus de « Installer » et « Déconnexion » */
+.side .side-socials{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:10px;margin:auto 14px 10px}
+/* un seul « margin-top:auto » : le groupe du bas reste collé en bas du menu */
+.side .side-socials~.side-install,.side .side-socials~.logout{margin-top:0}
+@media (min-width:761px) and (max-width:1000px){.side .side-socials{margin:auto 0 10px;justify-content:center}}
+/* pied de page */
+.lf .lf-socials{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.lf .lf-socials .soc{color:#fff}
+@media (prefers-reduced-motion:reduce){.ig-top,.ig-btn,.soc{transition:none}}

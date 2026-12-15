@@ -18,14 +18,16 @@ if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches
 document.documentElement.dataset.theme=t})();
 </script>
 <link rel="stylesheet" href="edunota.css?v=2">
+<link rel="stylesheet" href="social.css?v=4">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="9028c85e-aff6-4339-93c0-45c0710f2c72" data-host-url="https://gateway.umami.is" data-domains="edunota.fr,www.edunota.fr" data-exclude-search="true" data-exclude-hash="true" data-do-not-track="true"></script>
-<script defer src="analytics.js?v=1"></script>
+<script defer src="analytics.js?v=2"></script>
 </head>
 <body>
 <a class="skip" href="#top">Aller au contenu</a>
 <header class="nav">
   <a class="logo" href="index.html" aria-label="EDUNOTA, retour à l'accueil"><img class="lg lg-dark" src="logo-dark.png" alt=""><img class="lg lg-light" src="logo-light.png" alt="">EDUNOTA</a>
   <button id="theme" class="ghost" aria-label="Changer de thème" style="margin-left:auto">◐</button>
+  <a class="ig-top" href="https://www.instagram.com/edunota.fr/" target="_blank" rel="noopener noreferrer" aria-label="EDUNOTA sur Instagram (nouvel onglet)" title="Instagram"><i class="igico" aria-hidden="true"></i></a>
 </header>
 
 <main id="top">
@@ -88,7 +90,7 @@ document.documentElement.dataset.theme=t})();
 
 <h2>4. Cookies et stockage local</h2>
 <p>EDUNOTA ne dépose aucun cookie (ni publicitaire, ni de mesure d'audience).</p>
-<p><strong>Statistiques de fréquentation.</strong> EDUNOTA utilise Umami Cloud pour compter les visites, les pages et onglets ouverts, la durée des visites, les clics sur « Installer » et les lancements de la démo. Umami reçoit à cette fin des informations techniques (adresse IP, navigateur, type d'appareil, langue, taille d'écran, page consultée et page de provenance). Le signal « Ne pas me pister » du navigateur est respecté.</p>
+<p><strong>Statistiques de fréquentation.</strong> EDUNOTA utilise Umami Cloud pour compter les visites, les pages et onglets ouverts, la durée des visites, les clics sur « Installer », sur les liens Instagram (avec l’emplacement du lien) et les lancements de la démo. Umami reçoit à cette fin des informations techniques (adresse IP, navigateur, type d'appareil, langue, taille d'écran, page consultée et page de provenance). Le signal « Ne pas me pister » du navigateur est respecté.</p>
 <p><button type="button" id="noStats">Refuser les statistiques sur cet appareil</button></p>
 <p> Il utilise en revanche le stockage de ton navigateur (<em>sessionStorage</em> et <em>localStorage</em>), qui n'est pas un cookie mais relève des mêmes règles :</p>
 <ul>
@@ -138,10 +140,11 @@ document.documentElement.dataset.theme=t})();
 <p>Cette politique peut évoluer, par exemple lors de l'ajout d'un nouvel environnement scolaire ou d'une nouvelle fonctionnalité. La date de dernière mise à jour est indiquée en haut de la page.</p>
 
 </article>
+<div class="social-band"><span>Une question, une idée, des nouveautés ? Retrouve-nous sur Instagram.</span><a class="ig-btn" href="https://www.instagram.com/edunota.fr/" target="_blank" rel="noopener noreferrer"><i class="igico" aria-hidden="true"></i>@edunota.fr</a></div>
 </main>
 
 <footer class="foot">
-  <nav class="flinks" aria-label="Informations légales"><a href="index.html">Accueil</a><a href="mentions-legales.html">Mentions légales</a><a href="confidentialite.html" aria-current="page">Politique de confidentialité</a><a href="cgu.html">CGU</a><a href="mailto:contact@edunota.fr">Contact</a></nav>
+  <nav class="flinks" aria-label="Informations légales"><a href="index.html">Accueil</a><a href="mentions-legales.html">Mentions légales</a><a href="confidentialite.html" aria-current="page">Politique de confidentialité</a><a href="cgu.html">CGU</a><a class="ig-link" href="https://www.instagram.com/edunota.fr/" target="_blank" rel="noopener noreferrer"><i class="igico" aria-hidden="true"></i><span>Instagram</span></a><a href="mailto:contact@edunota.fr">Contact</a></nav>
   <p>Projet indépendant, non officiel, non affilié à EcoleDirecte (Aplim) ni à Pronote (Index Éducation). Les noms cités appartiennent à leurs propriétaires respectifs.</p>
 </footer>
 

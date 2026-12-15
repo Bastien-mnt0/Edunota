@@ -232,7 +232,7 @@ function mailPopup() {
     + '<p>Il faut aussi que ton adresse e-mail soit <b>enregistrée dans la partie « Compte » d\'EcoleDirecte</b> : sinon, tu ne recevras pas cet e-mail.</p>'
     + '<p class="mute">Rien après quelques minutes ? Regarde dans tes courriers indésirables, puis vérifie ton identifiant et ton mot de passe.</p>'
     + '<button type="button" id="mailGo" aria-expanded="false" aria-controls="mailBox">Ouvrir ma boîte mail</button>'
-    + '<div id="mailBox" class="hidden"><p class="mute" style="margin:12px 0 6px">Choisis ta messagerie :</p><div class="mailList">' + mailChips(MAIL_MAIN) + '<span id="mailMore" class="hidden">' + mailChips(MAIL_MORE) + '</span><button type="button" id="mailMoreBtn" class="mailChip mailBtnMore" aria-expanded="false" aria-controls="mailMore">Autres messageries</button></div></div>';
+    + '<div id="mailBox" class="hidden"><p class="mute" style="margin:12px 0 6px">Quelle est ta messagerie ?</p><div class="mailList">' + mailChips(MAIL_MAIN) + '<span id="mailMore" class="hidden">' + mailChips(MAIL_MORE) + '</span><button type="button" id="mailMoreBtn" class="mailChip mailBtnMore" aria-expanded="false" aria-controls="mailMore">Autres messageries</button></div></div>';
   $('#mailGo').onclick = () => { $('#mailBox').classList.remove('hidden'); $('#mailGo').setAttribute('aria-expanded', 'true'); $('#mailBox a').focus(); };
   $('#mailMoreBtn').onclick = () => { $('#mailMore').classList.remove('hidden'); $('#mailMoreBtn').remove(); $('#mailMore a').focus(); };
   modal.open(true);

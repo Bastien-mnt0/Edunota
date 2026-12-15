@@ -2,7 +2,12 @@
 // Statistiques Umami : uniquement des noms d'actions fixes, jamais de donnée saisie ni de donnée scolaire
 (() => {
   const send = (name) => { try { if (window.umami) window.umami.track(name); } catch {} };
+  // Clic sur un lien Instagram d'EDUNOTA : un seul nom d'action, avec l'emplacement du lien (valeur fixe, jamais de donnée saisie)
+  const where = (a) => a.closest('.side') ? 'menu-app' : a.closest('.lf') ? 'pied-app' : a.closest('.nav') ? 'en-tete'
+    : a.closest('#reseaux') ? 'section-reseaux' : a.closest('.social-band') ? 'bandeau' : a.closest('.foot') ? 'pied-de-page' : 'autre';
   document.addEventListener('click', (e) => {
+    const ig = e.target.closest && e.target.closest('a[href^="https://www.instagram.com/edunota.fr"]');
+    if (ig) { try { if (window.umami) window.umami.track('clic-instagram', { emplacement: where(ig) }); } catch {} return; }
     const t = e.target.closest && e.target.closest('[data-install],[data-tab],#demo');
     if (!t) return;
     if (t.matches('[data-install]')) send('clic-installer');

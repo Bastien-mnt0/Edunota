@@ -27,8 +27,9 @@ if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches
 document.documentElement.dataset.theme=t})();
 </script>
 <link rel="stylesheet" href="edunota.css?v=4">
+<link rel="stylesheet" href="social.css?v=4">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="9028c85e-aff6-4339-93c0-45c0710f2c72" data-host-url="https://gateway.umami.is" data-domains="edunota.fr,www.edunota.fr" data-exclude-search="true" data-exclude-hash="true" data-do-not-track="true"></script>
-<script defer src="analytics.js?v=1"></script>
+<script defer src="analytics.js?v=2"></script>
 </head>
 <body>
 
@@ -39,8 +40,10 @@ document.documentElement.dataset.theme=t})();
     <a href="#fonctionnalites">Fonctionnalités</a>
     <a href="#avantages">Avantages</a>
     <a href="#choix">Espaces</a>
+    <a href="#reseaux">Réseaux</a>
   </nav>
   <button id="theme" class="ghost" aria-label="Changer de thème">◐</button>
+  <a class="ig-top" href="https://www.instagram.com/edunota.fr/" target="_blank" rel="noopener noreferrer" aria-label="EDUNOTA sur Instagram (nouvel onglet)" title="Instagram"><i class="igico" aria-hidden="true"></i></a>
 </header>
 
 <main id="top">
@@ -157,11 +160,24 @@ document.documentElement.dataset.theme=t})();
     </div>
   </section>
 
+  <section id="reseaux" class="section">
+    <div class="head">
+      <p class="eyebrow">Réseaux</p>
+      <h2>Suis EDUNOTA</h2>
+      <p class="sub">Nouveautés, astuces et annonces : tout se passe sur Instagram.</p>
+    </div>
+    <div class="social-card">
+      <span class="ig-badge" aria-hidden="true"><i class="igico"></i></span>
+      <div class="txt"><h3>Instagram</h3><p>Rejoins la communauté sur @edunota.fr pour suivre les mises à jour, proposer tes idées et nous écrire en message privé.</p></div>
+      <a class="ig-btn" href="https://www.instagram.com/edunota.fr/" target="_blank" rel="noopener noreferrer"><i class="igico" aria-hidden="true"></i>Suivre @edunota.fr</a>
+    </div>
+  </section>
+
 </main>
 
 <footer class="foot">
   <span class="logo"><img class="lg lg-dark" src="logo-dark.png" alt=""><img class="lg lg-light" src="logo-light.png" alt="">EDUNOTA</span>
-  <nav class="flinks" aria-label="Informations légales"><a href="mentions-legales.html">Mentions légales</a><a href="confidentialite.html">Politique de confidentialité</a><a href="cgu.html">CGU</a><a href="mailto:contact@edunota.fr">Contact</a></nav>
+  <nav class="flinks" aria-label="Informations légales"><a href="mentions-legales.html">Mentions légales</a><a href="confidentialite.html">Politique de confidentialité</a><a href="cgu.html">CGU</a><a class="ig-link" href="https://www.instagram.com/edunota.fr/" target="_blank" rel="noopener noreferrer"><i class="igico" aria-hidden="true"></i><span>Instagram</span></a><a href="mailto:contact@edunota.fr">Contact</a></nav>
   <p>Projet indépendant, non officiel, non affilié à EcoleDirecte (Aplim) ni à Pronote (Index Éducation). Les noms cités appartiennent à leurs propriétaires respectifs.</p>
 </footer>
 
