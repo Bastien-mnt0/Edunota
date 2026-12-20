@@ -77,7 +77,8 @@ td.r{text-align:right}
 .stat{padding:10px 14px;font-size:.88rem;color:var(--mute)}
 .nav2{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .nav2 button{margin:0 0 0 6px;background:var(--p2);color:var(--ink);border:1px solid var(--line);padding:4px 10px}
-.cal{display:flex;overflow-x:auto;border-top:1px solid var(--line);margin-top:14px}
+.calw{display:flex;align-items:flex-start;border-top:1px solid var(--line);margin-top:14px}
+.calw>.cal{flex:1;min-width:0;display:flex;overflow-x:auto}
 .axis{width:48px;flex:none;font-size:.7rem;color:var(--mute)}
 .hr{border-top:1px solid var(--line);padding-left:4px}
 .dcol{flex:1;min-width:112px;border-left:1px solid var(--line)}
@@ -141,7 +142,6 @@ td.r{text-align:right}
  tr.grp td.c-avg,tr.gen td.c-avg{grid-column:2;grid-row:1;margin:6px}
  tr.grp td.c-ev{display:none}
  tr.gen td.note{grid-column:1/-1;grid-row:2;font-size:.78rem}
- #testnote{padding:10px 4px!important}
  .kpis{grid-template-columns:1fr 1fr}
  .dcol{min-width:0}
 }
@@ -311,7 +311,7 @@ a.link{display:inline-block;text-decoration:none}
 .lg{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .wxres{display:block;width:100%;margin:6px 0 0;background:var(--p2);color:var(--ink);border:1px solid var(--line);text-align:left;font-weight:600}
 .wxres small{display:block;color:var(--mute);font-weight:400}
-@media (max-width:760px){.wgrid{grid-template-columns:1fr}.wgrid>.wx{position:static;margin-top:0;padding:10px 12px}.wgrid>.card{padding:8px;margin-top:10px}
+@media (max-width:760px){.wgrid{grid-template-columns:minmax(0,1fr)}.wgrid>.card,.wgrid>.wx{min-width:0}.wgrid>.wx{position:static;margin-top:0;padding:10px 12px}.wgrid>.card{padding:8px;margin-top:10px}
  .wx h3{font-size:.85rem;margin-bottom:4px}
  .wxmain{gap:10px;margin:2px 0 8px}
  .wxt{font-size:1.8rem}
@@ -405,6 +405,52 @@ body.fam #eleve,body.fam #child,body.fam #childOne{display:none!important}
 .blk{border:solid transparent;border-width:2px 1px;background-clip:padding-box!important;border-radius:7px}
 
 /* Emploi du temps : heures et colonnes tracées de la même façon, au même pixel (haut de chaque heure) */
-.cal .dh{border-bottom:0}
-.cal .dbody{background-image:repeating-linear-gradient(var(--line) 0 1px,transparent 1px var(--px,56px))}
-.cal .hr{border-top:0;background:linear-gradient(var(--line),var(--line)) top/100% 1px no-repeat}
+.calw .dh{border-bottom:0}
+.calw .dbody{background-image:repeating-linear-gradient(var(--line) 0 1px,transparent 1px var(--px,56px))}
+.calw .hr{border-top:0;background:linear-gradient(var(--line),var(--line)) top/100% 1px no-repeat}
+
+/* Emploi du temps compact : quand une heure est courte, texte un peu plus petit */
+.calw.tight .blk{font-size:.64rem;line-height:1.15;padding:1px 4px}
+.calw .hr{box-sizing:border-box}
+
+/* Emploi du temps : ses éléments collants (heures) restent sous la barre du haut au défilement */
+.calw{isolation:isolate}
+
+/* Liste déroulante au style de l'application */
+.cdd{position:relative;display:inline-block;vertical-align:middle}
+.cdd-b{margin:0;display:inline-flex;align-items:center;gap:8px;max-width:240px;padding:8px 10px;background:var(--p2);color:var(--ink);border:1px solid var(--line);border-radius:6px;font:inherit;cursor:pointer;transition:border-color .15s}
+.cdd-b:hover,.cdd.open .cdd-b{border-color:var(--mute)}
+.cdd-b::after{content:'';flex:none;width:6px;height:6px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+.cdd.open .cdd-b::after{transform:rotate(225deg) translate(-2px,-2px)}
+.cdd-l{position:absolute;left:0;bottom:calc(100% + 6px);z-index:5;min-width:100%;width:max-content;max-height:min(320px,50vh);overflow-y:auto;overscroll-behavior:contain;margin:0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.35);scrollbar-width:thin;scrollbar-color:var(--mute) transparent}
+.cdd-l[hidden]{display:none}
+.cdd-l li{padding:8px 12px;border-radius:6px;font-weight:500;cursor:pointer;white-space:nowrap}
+.cdd-l li:hover{background:var(--p2)}
+.cdd-l li[aria-selected=true]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent-t);font-weight:700}
+
+/* Notes : outils « Test de note » et « Objectif de moyenne » */
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:14px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.tool{display:flex;flex-direction:column;gap:12px;padding:16px;background:var(--p2);border:1px solid var(--line);border-radius:12px}
+.tool h3{margin:0;font-size:1rem}
+.tool .th{margin:-8px 0 0;color:var(--mute);font-size:.85rem}
+.tool .f{display:flex;flex-direction:column;gap:5px;min-width:0;color:var(--mute);font-size:.78rem;font-weight:600}
+.tool .frow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tool input{width:100%;padding:9px 10px;background:var(--card);font-size:.95rem}
+.tool .cdd{display:block}
+.tool .cdd-b{width:100%;max-width:none;justify-content:space-between;background:var(--card);font-weight:600}
+.tool .res{min-height:64px;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:10px 14px;border-radius:10px;background:var(--card);border-left:4px solid var(--line)}
+.tool .res:empty::before{content:attr(data-hint);color:var(--mute);font-size:.85rem}
+.tool .res[data-s=ok]{border-left-color:var(--good)}.tool .res[data-s=mid]{border-left-color:var(--mid)}.tool .res[data-s=bad]{border-left-color:var(--bad)}
+.tool .res>div{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.tool .res>div>span{flex:1 1 auto;color:var(--mute);font-size:.85rem}
+.tool .res b{font-size:1.15rem}
+.tool .res .up{color:var(--good)}.tool .res .dn{color:var(--bad)}
+.tool .res .big{font-size:1.5rem;font-weight:800}
+.tool .res .big small{font-size:.85rem;font-weight:600;color:var(--mute)}
+.tool .res .sub{font-size:.82rem;color:var(--mute)}
+.tool .frow .f{justify-content:flex-end}
+
+/* Vue semaine sur mobile, comme sur ÉcoleDirecte : des colonnes lisibles (96 px) et un défilement horizontal, les heures restent fixes */
+@media (max-width:760px){
+  .cal .dcol~.dcol,.cal .dcol:has(~.dcol){min-width:96px}
+}

@@ -77,7 +77,8 @@ td.r{text-align:right}
 .stat{padding:10px 14px;font-size:.88rem;color:var(--mute)}
 .nav2{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .nav2 button{margin:0 0 0 6px;background:var(--p2);color:var(--ink);border:1px solid var(--line);padding:4px 10px}
-.cal{display:flex;overflow-x:auto;border-top:1px solid var(--line);margin-top:14px}
+.calw{display:flex;align-items:flex-start;border-top:1px solid var(--line);margin-top:14px}
+.calw>.cal{flex:1;min-width:0;display:flex;overflow-x:auto}
 .axis{width:48px;flex:none;font-size:.7rem;color:var(--mute)}
 .hr{border-top:1px solid var(--line);padding-left:4px}
 .dcol{flex:1;min-width:112px;border-left:1px solid var(--line)}
@@ -141,7 +142,7 @@ td.r{text-align:right}
  tr.grp td.c-avg,tr.gen td.c-avg{grid-column:2;grid-row:1;margin:6px}
  tr.grp td.c-ev{display:none}
  tr.gen td.note{grid-column:1/-1;grid-row:2;font-size:.78rem}
- #testnote{padding:10px 4px!important}
+
  .kpis{grid-template-columns:1fr 1fr}
  .dcol{min-width:0}
 }
@@ -247,7 +248,7 @@ a.link{display:inline-block;text-decoration:none}
 .lg{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .wxres{display:block;width:100%;margin:6px 0 0;background:var(--p2);color:var(--ink);border:1px solid var(--line);text-align:left;font-weight:600}
 .wxres small{display:block;color:var(--mute);font-weight:400}
-@media (max-width:760px){.wgrid{grid-template-columns:1fr}.wgrid>.wx{position:static;margin-top:0;padding:10px 12px}.wgrid>.card{padding:8px;margin-top:10px}
+@media (max-width:760px){.wgrid{grid-template-columns:minmax(0,1fr)}.wgrid>.card,.wgrid>.wx{min-width:0}.wgrid>.wx{position:static;margin-top:0;padding:10px 12px}.wgrid>.card{padding:8px;margin-top:10px}
  .wx h3{font-size:.85rem;margin-bottom:4px}
  .wxmain{gap:10px;margin:2px 0 8px}
  .wxt{font-size:1.8rem}
@@ -421,7 +422,6 @@ body.fam #eleve,body.fam #child,body.fam #childOne{display:none!important}
 @media (max-width:760px){
   /* Vue Semaine : des colonnes lisibles qui défilent de côté, les heures restent visibles */
   .cal .dcol~.dcol,.cal .dcol:has(~.dcol){min-width:96px}
-  .cal .axis{position:sticky;left:0;z-index:2;background:var(--card)}
 }
 
 /* Emploi du temps : un espace net entre les cours (bordure transparente, le fond s'arrête avant) */
@@ -432,7 +432,36 @@ body.fam #eleve,body.fam #child,body.fam #childOne{display:none!important}
 .off-day span{max-width:100%;padding:3px 8px;background:var(--card);border-radius:6px}
 
 /* Emploi du temps : heures et colonnes tracées de la même façon, au même pixel (haut de chaque heure) */
-.cal .dh{border-bottom:0}
-.cal .dbody{background-image:repeating-linear-gradient(var(--line) 0 1px,transparent 1px var(--px,56px))}
-.cal .hr{border-top:0;background:linear-gradient(var(--line),var(--line)) top/100% 1px no-repeat}
+.calw .dh{border-bottom:0}
+.calw .dbody{background-image:repeating-linear-gradient(var(--line) 0 1px,transparent 1px var(--px,56px))}
+.calw .hr{border-top:0;background:linear-gradient(var(--line),var(--line)) top/100% 1px no-repeat}
 .mailList{margin-top:4px}.mailChip{display:inline-block;margin:0 6px 8px 0;padding:7px 14px;border:1px solid var(--line);border-radius:99px;background:var(--p2);color:var(--ink);font:inherit;font-weight:600;font-size:.85rem;text-decoration:none;cursor:pointer}.mailChip:hover{border-color:var(--accent)}.mailBtnMore{border-style:dashed}
+
+/* Emploi du temps : ses éléments collants (heures) restent sous la barre du haut au défilement */
+.calw{isolation:isolate}
+
+/* Notes : outils « Test de note » et « Objectif de moyenne » */
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:14px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.tool{display:flex;flex-direction:column;gap:12px;padding:16px;background:var(--p2);border:1px solid var(--line);border-radius:12px}
+.tool h3{margin:0;font-size:1rem}
+.tool .th{margin:-8px 0 0;color:var(--mute);font-size:.85rem}
+.tool .f{display:flex;flex-direction:column;gap:5px;min-width:0;color:var(--mute);font-size:.78rem;font-weight:600}
+.tool .frow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tool input{width:100%;padding:9px 10px;background:var(--card);font-size:.95rem}
+.tool .cdd{display:block}
+.tool .cdd-b{width:100%;max-width:none;justify-content:space-between;background:var(--card);font-weight:600}
+.tool .res{min-height:64px;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:10px 14px;border-radius:10px;background:var(--card);border-left:4px solid var(--line)}
+.tool .res:empty::before{content:attr(data-hint);color:var(--mute);font-size:.85rem}
+.tool .res[data-s=ok]{border-left-color:var(--good)}.tool .res[data-s=mid]{border-left-color:var(--mid)}.tool .res[data-s=bad]{border-left-color:var(--bad)}
+.tool .res>div{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.tool .res>div>span{flex:1 1 auto;color:var(--mute);font-size:.85rem}
+.tool .res b{font-size:1.15rem}
+.tool .res .up{color:var(--good)}.tool .res .dn{color:var(--bad)}
+.tool .res .big{font-size:1.5rem;font-weight:800}
+.tool .res .big small{font-size:.85rem;font-weight:600;color:var(--mute)}
+.tool .res .sub{font-size:.82rem;color:var(--mute)}
+.tool .frow .f{justify-content:flex-end}
+
+/* Emploi du temps compact : quand une heure est courte, texte un peu plus petit */
+.calw.tight .blk{font-size:.64rem;line-height:1.15;padding:1px 4px}
+.calw .hr{box-sizing:border-box}

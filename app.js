@@ -66,10 +66,21 @@ function restore() {
 let saveT = 0;
 const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(() => sess.save(), 150); };
 addEventListener('pagehide', () => sess.save());
+// Réveil du relais (hébergement gratuit : il s'endort après quelques minutes sans visite et met ~50 s à redémarrer)
+let relayUp = 0, relayWake = null;
+function wakeRelay() {
+  if (S.demo || !PROXY_URL) return Promise.resolve();
+  if (Date.now() - relayUp < 4 * 60e3) return Promise.resolve();
+  if (!relayWake) relayWake = fetch(PROXY_URL + '/healthz', { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(70000) }).then((r) => { if (r.ok) relayUp = Date.now(); }).catch(() => {}).finally(() => { relayWake = null; });
+  return relayWake;
+}
+wakeRelay();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeRelay(); });
 // Appel réseau avec délai maximal (connexion lente = pas de chargement infini) et un nouvel essai pour les lectures
 async function post(url, body, tries) {
   if (S.demo) throw new Error('Session de démonstration : aucun appel réseau');
   let last;
+  await wakeRelay(); // relais endormi : on attend son réveil au lieu d'échouer (ou de déconnecter)
   for (let i = 0; i < tries; i++) {
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 25000);
     try {
@@ -295,6 +306,7 @@ function openTab(name) {
   document.querySelectorAll('[data-tab]').forEach((b) => (b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $('#appErr').textContent = '';
   $('#view').innerHTML = skel(name);
+  scrollTo({ top: 0, left: 0, behavior: 'instant' }); requestAnimationFrame(() => scrollTo({ top: 0, left: 0, behavior: 'instant' })); // changement d'onglet (menu mobile compris) : on repart toujours du haut de la page
   ({ home: loadHome, viescolaire: loadVie, dash: loadDash, notes: loadNotes, edt: loadEdt, devoirs: loadDevoirs, messages: () => loadMessages(), espaces: () => loadSpaces(), cloud: () => { if (CF.bin) { CF.bin = false; CF.cur = null; } cloud.push(2500, true); return loadFiles(null, !CF.t || Date.now() - CF.t.at > 30e3); }, menu: () => loadMenu(), pm: loadPM })[name]().catch((e) => { $('#view').innerHTML = ''; $('#appErr').textContent = e.message; });
 }
 document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => openTab(b.dataset.tab)));
@@ -640,23 +652,40 @@ function renderNotes() {
   const moyHtml = `<div class="mrow head"><span>Moyenne générale</span>${bx(g)}</div>${stat(ST.gst)}` + order.map((o) => o.head
     ? `<div class="mrow head"><span>${esc(o.head.name)}</span>${bx(general(notes, undefined, new Set(o.head.codes)))}</div>${stat(o.head.st)}`
     : `<div class="mrow">${bx((byCode[o.code] || {}).avg ?? null, ST.coef[o.code] ?? 1)}<span><b>${esc(o.name)}</b><i>${esc(o.prof || '')}</i></span></div>${stat(o.st)}`).join('');
-  S.testSubs = order.filter((o) => o.code).map((o) => ({ ...(byCode[o.code] || { notes: [], avg: null }), code: o.code, name: o.name }));
+  // Matières proposées dans « Test de note » / « Objectif de moyenne » : toutes celles du relevé (même sans note, sous-matières ou code vide comprises)
+  const tseen = new Set(); S.testSubs = [];
+  const addTest = (code, name, x) => { const key = code ? 'c:' + code : 'n:' + String(name || '').toLowerCase(); if (!name || /(^|[^a-z])d\.?s(?![a-z])/i.test(name) || tseen.has(key)) return; // les « DS » (DS, DS Maths, DS1…) ne sont pas des matières
+    tseen.add(key); S.testSubs.push({ notes: [], avg: null, ...(x || {}), code: code || '', raw: x && x.notes && x.notes[0] ? x.notes[0].codeMatiere : code, name }); };
+  order.forEach((o) => { if (!o.head) addTest(o.code, o.name, o.code ? byCode[o.code] : null); });
+  const pper = (S.notes.periodes || []).find((q) => q.codePeriode === S.periode) || (S.notes.periodes || []).find((q) => q.annuel);
+  for (const d of (pper && pper.ensembleMatieres && pper.ensembleMatieres.disciplines) || []) { if (d.groupeMatiere && !byCode[d.codeMatiere]) continue; addTest(d.codeMatiere, d.discipline, byCode[d.codeMatiere]); }
+  S.subjects.forEach((x) => addTest(x.code, x.name, x));
+  // Toutes les autres matières possibles : celles des autres périodes / de l'année, puis une liste de matières courantes (coef inconnu = 1)
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const known = () => new Set(S.testSubs.map((x) => norm(x.name)));
+  for (const q of S.notes.periodes || []) for (const d of (q.ensembleMatieres && q.ensembleMatieres.disciplines) || []) { if (d.groupeMatiere || known().has(norm(d.discipline))) continue; addTest(d.codeMatiere, d.discipline, null); }
+  for (const n of S.notes.notes || []) if (!known().has(norm(n.libelleMatiere))) addTest(n.codeMatiere, n.libelleMatiere, null);
+  // Matières de l'emploi du temps (chargé en arrière-plan, voir loadEdtSubs) : celles où l'élève est réellement inscrit
+  for (const c of (S.edtSubsMap || {})[S.eleve.id] || []) { if ((c.code && tseen.has('c:' + c.code)) || known().has(norm(c.name))) continue; addTest(c.code || 'EDT-' + norm(c.name), c.name, null); }
+  const subOpts = S.testSubs.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('');
   $('#view').innerHTML = `
     <div class="ptabs">${ptabs}</div><div class="card" style="margin-top:10px">
     <div class="wrap"><table>
       <thead><tr><th>Disciplines</th><th>Coef.</th><th>Moyennes</th><th>Evaluations</th><th></th></tr></thead>
       <tbody>${rows || '<tr><td colspan="5" class="mute">Aucune note sur cette période.</td></tr>'}
       <tr class="gen"><td class="r gl" colspan="2">Moyenne générale</td><td class="c-avg">${fmt(g)}</td><td colspan="2" class="mute note" style="font-weight:400">${ST.gen != null ? `Officielle (actualisée toutes les 24 h) : ${fmt(ST.gen)} · notes soulignées = nouvelles` : ''}</td></tr></tbody>
-    </table></div><div class="sim" id="testnote" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"><b>Test de note</b> <select id="tsub" style="width:auto;max-width:240px">${S.testSubs.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select> note <input id="tval" type="number" min="0" step="0.25" placeholder="15" aria-label="Note"> / <input id="ton" type="number" min="1" value="20" aria-label="Sur"> coef <input id="tcoef" type="number" min="0.25" step="0.25" value="1" aria-label="Coefficient"> <span class="num" id="tres"></span></div><p class="mute" style="font-style:italic;margin:14px 0 6px">Moyennes recalculées en direct à partir de toutes tes notes, nouvelles notes comprises.</p><b>Légende des notes</b><div class="mute">note <sup>(x)</sup> : note coefficientée · note <sub>/X</sub> : note sur X · (note) : note non significative · <u>note</u> : nouvelle note, pas encore dans la moyenne officielle</div></div>`;
+    </table></div><div class="tools"><section class="tool" id="testnote"><h3>Test de note</h3><p class="th">Et si j'avais cette note ?</p><div class="f"><span>Matière</span><select id="tsub" aria-label="Matière">${subOpts}</select></div><div class="frow"><label class="f">Note<input id="tval" type="number" inputmode="decimal" min="0" step="0.25" placeholder="15"></label><label class="f">Sur<input id="ton" type="number" inputmode="decimal" min="1" value="20"></label><label class="f">Coef<input id="tcoef" type="number" inputmode="decimal" min="0.25" step="0.25" value="1"></label></div><div class="res" id="tres" role="status" data-hint="Entre une note pour voir l'effet sur tes moyennes"></div></section><section class="tool" id="goalnote"><h3>Objectif de moyenne</h3><p class="th">Quelle note pour atteindre ma moyenne ?</p><div class="f"><span>Matière</span><select id="gsub" aria-label="Matière">${subOpts}</select></div><div class="frow"><label class="f">Objectif<input id="gval" type="number" inputmode="decimal" min="0" max="20" step="0.25" placeholder="14"></label><label class="f">Nb d'éval.<input id="gnb" type="number" inputmode="numeric" min="1" max="20" step="1" value="1"></label><label class="f">Coef<input id="gcoef" type="number" inputmode="decimal" min="0.25" step="0.25" value="1"></label></div><div class="res" id="gres" role="status" data-hint="Entre ta moyenne visée pour voir la note à avoir"></div></section></div><p class="mute" style="font-style:italic;margin:14px 0 6px">Moyennes recalculées en direct à partir de toutes tes notes, nouvelles notes comprises.</p><b>Légende des notes</b><div class="mute">note <sup>(x)</sup> : note coefficientée · note <sub>/X</sub> : note sur X · (note) : note non significative · <u>note</u> : nouvelle note, pas encore dans la moyenne officielle</div></div>`;
   if (S.sub === 'moy') $('#view .card').innerHTML = moyHtml;
   $('#view').insertAdjacentHTML('afterbegin', `<div class="subtabs"><button data-s="eval" aria-pressed="${S.sub !== 'moy'}">Évaluations</button><button data-s="moy" aria-pressed="${S.sub === 'moy'}">Moyennes</button></div>`);
   document.querySelectorAll('.subtabs button').forEach((b) => (b.onclick = () => { S.sub = b.dataset.s; renderNotes(); }));
   document.querySelectorAll('.ptab').forEach((b) => (b.onclick = () => { S.periode = b.dataset.p; renderNotes(); }));
   enhanceTsub();
+  loadEdtSubs();
 }
 // Liste déroulante perso du « Test de note » : s'ouvre toujours vers le haut, sans allonger la page
-function enhanceTsub() {
-  const sel = $('#tsub'); if (!sel || sel.dataset.cd) return;
+function enhanceTsub() { enhanceSelect($('#tsub')); enhanceSelect($('#gsub')); }
+function enhanceSelect(sel) {
+  if (!sel || sel.dataset.cd) return;
   sel.dataset.cd = '1'; sel.style.display = 'none';
   const wrap = document.createElement('span'); wrap.className = 'cdd';
   const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'cdd-b'; btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
@@ -691,15 +720,52 @@ function enhanceTsub() {
 function testNote() {
   const out = $('#tres'); if (!out) return;
   const s = S.testSubs[+$('#tsub').value], x = toNum($('#tval').value);
-  out.textContent = '';
+  out.innerHTML = ''; out.dataset.s = '';
   if (!s || x == null) return;
-  const hyp = { codeMatiere: s.code, libelleMatiere: s.name, date: '9999', valeur: x, noteSur: toNum($('#ton').value) || 20, coef: toNum($('#tcoef').value) || 1, nonSignificatif: false };
+  const hyp = { codeMatiere: s.raw ?? s.code, libelleMatiere: s.name, date: '9999', valeur: x, noteSur: toNum($('#ton').value) || 20, coef: toNum($('#tcoef').value) || 1, nonSignificatif: false };
   const a = avg([...s.notes, hyp]), g0 = general(S.cur), g1 = general(S.cur.concat(hyp));
-  const sg = (v) => (v >= 0 ? '+' : '−') + fmt(Math.abs(v));
-  out.textContent = `→ ${s.name} : ${fmt(a)}${s.avg != null ? ` (${sg(a - s.avg)})` : ''} · moyenne générale : ${fmt(g1)}${g0 != null ? ` (${sg(g1 - g0)})` : ''}`;
-  out.style.color = g0 == null || g1 >= g0 ? 'var(--good)' : 'var(--bad)';
+  const dl = (v, o) => (o == null ? '' : ` <small class="${v >= o ? 'up' : 'dn'}">${v >= o ? '▲ +' : '▼ −'}${fmt(Math.abs(v - o))}</small>`);
+  out.innerHTML = `<div><span>${esc(s.name)}</span><b>${fmt(a)}</b>${dl(a, s.avg)}</div><div><span>Moyenne générale</span><b>${fmt(g1)}</b>${dl(g1, g0)}</div>`;
+  out.dataset.s = g0 == null || g1 >= g0 ? 'ok' : 'bad';
 }
-document.addEventListener('input', (e) => { if (e.target.closest('#testnote')) testNote(); });
+// Matières de l'emploi du temps (4 semaines autour d'aujourd'hui) : complètent la liste des matières proposées dans les tests
+async function loadEdtSubs() {
+  if (S.demo || !S.eleve) return;
+  const id = S.eleve.id; S.edtSubsMap ||= {};
+  if (S.edtSubsMap[id] || S.edtSubsBusy === id) return;
+  S.edtSubsBusy = id;
+  const mon = new Date(); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  const weeks = [-1, 0, 1, 2].map((k) => { const a = new Date(mon); a.setDate(a.getDate() + 7 * k); const b = new Date(a); b.setDate(b.getDate() + 6); return [iso(a), iso(b)]; });
+  const res = await Promise.all(weeks.map(([d0, d1]) => apiCached(`/v3/E/${id}/emploidutemps.awp?verbe=get`, { dateDebut: d0, dateFin: d1, avecTrous: false }).catch(() => null)));
+  const seen = new Map();
+  for (const r of res) for (const c of (r && r.code === 200 && r.data) || []) {
+    if (c.hide || (typeof isOff === 'function' && isOff(c))) continue;
+    const name = String(c.matiere || c.text || '').trim(); if (!name || /permanence|[ée]tude|vie scolaire|cantine|pause|r[ée]union|d[ée]jeuner/i.test(name)) continue;
+    const k = name.toLowerCase(); if (!seen.has(k)) seen.set(k, { code: c.codeMatiere || '', name });
+  }
+  S.edtSubsBusy = null;
+  if (!res.some((r) => r && r.code === 200)) return; // échec réseau : on réessaiera au prochain affichage
+  S.edtSubsMap[id] = [...seen.values()];
+  if (S.tab === 'notes' && S.eleve.id === id && $('#testnote') && !$('#tval').value && !$('#gval').value) renderNotes();
+}
+// Objectif de moyenne : quelle note faut-il avoir (en moyenne) aux n prochaines évaluations pour atteindre la moyenne souhaitée dans la matière ?
+function goalNote() {
+  const out = $('#gres'); if (!out) return;
+  const s = S.testSubs[+$('#gsub').value], T = toNum($('#gval').value), n = Math.floor(toNum($('#gnb').value) || 0), k = toNum($('#gcoef').value) || 1;
+  out.innerHTML = ''; out.dataset.s = '';
+  if (!s || T == null || n < 1) return;
+  let S0 = 0, C0 = 0;
+  for (const x of s.notes) { const v = toNum(x.valeur); if (v == null || !sig(x)) continue; const on = toNum(x.noteSur) || 20, c = toNum(x.coef) || 1; S0 += (v / on) * 20 * c; C0 += c; }
+  const W = n * k, need = (T * (C0 + W) - S0) / W; // note sur 20 à avoir à chaque évaluation
+  const cur = C0 ? `Moyenne actuelle : ${fmt(S0 / C0)}` : 'Aucune note pour l\'instant';
+  const plural = n > 1 ? 's' : '';
+  if (need > 20 + 1e-9) { out.innerHTML = `<div class="big">Objectif impossible</div><div class="sub">Même avec 20/20 à ${n} évaluation${plural}, tu plafonnes à ${fmt((S0 + 20 * W) / (C0 + W))}. ${cur}.</div>`; out.dataset.s = 'bad'; return; }
+  if (need <= 0) { out.innerHTML = `<div class="big">Déjà atteint</div><div class="sub">Même avec 0/20, tu restes à ${fmt(S0 / (C0 + W))} ou plus. ${cur}.</div>`; out.dataset.s = 'ok'; return; }
+  const alt = n > 1 ? `<div class="sub">ou ${n - 1} × 20/20 puis ${fmt(Math.max(0, (T * (C0 + W) - S0 - 20 * k * (n - 1)) / k))}/20</div>` : '';
+  out.innerHTML = `<div class="big">${fmt(need)} <small>/ 20</small></div><div class="sub">à chacune des ${n} évaluation${plural} · ${cur}</div>${alt}`;
+  out.dataset.s = need > 16 ? 'mid' : 'ok';
+}
+document.addEventListener('input', (e) => { if (e.target.closest('#testnote')) testNote(); if (e.target.closest('#goalnote')) goalNote(); });
 
 // ---------- Analyse (courbes, prévisions) ----------
 let gid = 0;
@@ -2023,22 +2089,23 @@ async function loadEdt() {
   if (seq !== edtSeq || S.tab !== 'edt') return; // réponse dépassée : une autre période ou page a été demandée
   S.edtItems = edtPrep(r.data);
   const min = (t) => +t.slice(11, 13) * 60 + +t.slice(14, 16);
-  const H0 = 7, H1 = 20;
-  const PX = day ? 80 : 72, today = iso(new Date());
-  const hours = Array.from({ length: H1 - H0 }, (_, k) => `<div class="hr" style="height:${PX}px">${String(H0 + k).padStart(2, '0')}:00</div>`).join('');
+  const shown = r.data.filter((c) => !c.hide && !isOff(c) && (!day || c.start_date.slice(0, 10) === focus));
+  const H0 = Math.min(8, Math.floor(Math.min(480, ...shown.map((c) => min(c.start_date))) / 60)), H1 = Math.max(17, Math.ceil(Math.max(1020, ...shown.map((c) => min(c.end_date))) / 60));
+  const PX = 48, today = iso(new Date());
+  const hours = Array.from({ length: H1 - H0 }, (_, k) => `<div class="hr" style="height:var(--px)">${String(H0 + k).padStart(2, '0')}:00</div>`).join('');
   const cols = [...Array(7)].map((_, k) => {
     const d = new Date(mon); d.setDate(mon.getDate() + k); const key = iso(d);
     if (day && key !== focus) return '';
     const items = r.data.filter((c) => !c.hide && c.start_date.slice(0, 10) === key), off = items.find(isOff);
     const rest = off ? `<div class="off-day"><span>${esc(off.text || off.matiere || 'Congés')}</span></div>` : '';
     const blocks = rest + items.filter((c) => !isOff(c)).map((c) => {
-      const top = ((min(c.start_date) - H0 * 60) / 60) * PX, h = ((min(c.end_date) - min(c.start_date)) / 60) * PX;
+      const top = (min(c.start_date) - H0 * 60) / 60, h = (min(c.end_date) - min(c.start_date)) / 60;
       const bg = c.isAnnule ? '#333' : c.color || `hsl(${hue(c.matiere || c.text)} 70% 38%)`;
-      return `<div class="blk ${c.st ? 'st-' + c.st : ''}" role="button" tabindex="0" data-i="${r.data.indexOf(c)}" style="top:${top}px;height:${h}px;background:${esc(bg)};color:${inkOn(bg)}">${badge(c)}<b>${esc(c.start_date.slice(11, 16))} - ${esc(c.end_date.slice(11, 16))}${edtTag(c) ? ' · ' + edtTag(c) : ''}</b>${esc(c.text)}<br>${esc(c.prof)}${room(c.salle) ? '<br>' + esc(room(c.salle)) : ''}${edtNote(c) ? '<br><i>' + esc(edtNote(c)) + '</i>' : ''}</div>`;
+      return `<div class="blk ${c.st ? 'st-' + c.st : ''}" role="button" tabindex="0" data-i="${r.data.indexOf(c)}" style="top:calc(${top}*var(--px));height:calc(${h}*var(--px));background:${esc(bg)};color:${inkOn(bg)}">${badge(c)}<b>${esc(c.start_date.slice(11, 16))} - ${esc(c.end_date.slice(11, 16))}${edtTag(c) ? ' · ' + edtTag(c) : ''}</b>${esc(c.text)}<br>${esc(c.prof)}${room(c.salle) ? '<br>' + esc(room(c.salle)) : ''}${edtNote(c) ? '<br><i>' + esc(edtNote(c)) + '</i>' : ''}</div>`;
     }).join('');
-    return `<div class="dcol ${key === today ? 'today' : ''}"><div class="dh">${esc(d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))}</div><div class="dbody" style="height:${(H1 - H0) * PX}px;--px:${PX}px">${blocks}</div></div>`;
+    return `<div class="dcol ${key === today ? 'today' : ''}"><div class="dh">${esc(d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))}</div><div class="dbody" style="height:calc(${H1 - H0}*var(--px))">${blocks}</div></div>`;
   }).join('');
-  $('#view').innerHTML = `<div class="card"><div class="nav2"><b>${esc(title)}</b><span><button id="tod">Aujourd'hui</button><button id="prev" aria-label="Semaine précédente">‹</button><button id="next" aria-label="Semaine suivante">›</button></span></div><div class="cal"><div class="axis"><div class="dh"></div>${hours}</div>${cols}</div><div class="mute legend"><span><span class="dot ctl">!</span> contrôle</span><span><span class="dot hw"></span> devoir à faire</span><span>Touche un cours pour le détail</span></div></div>`;
+  $('#view').innerHTML = `<div class="card"><div class="nav2"><b>${esc(title)}</b><span><button id="tod">Aujourd'hui</button><button id="prev" aria-label="Semaine précédente">‹</button><button id="next" aria-label="Semaine suivante">›</button></span></div><div class="calw" data-n="${H1 - H0}" style="--px:${PX}px"><div class="axis"><div class="dh"></div>${hours}</div><div class="cal">${cols}</div></div><div class="mute legend"><span><span class="dot ctl">!</span> contrôle</span><span><span class="dot hw"></span> devoir à faire</span><span>Touche un cours pour le détail</span></div></div>`;
   $('#tod').onclick = () => { S.week = 0; S.dayOff = 0; edtReload(); };
   $('#prev').onclick = () => { day ? S.dayOff-- : S.week--; edtReload(); };
   $('#next').onclick = () => { day ? S.dayOff++ : S.week++; edtReload(); };
@@ -2046,7 +2113,19 @@ async function loadEdt() {
   document.querySelectorAll('.subtabs button').forEach((b) => (b.onclick = () => { S.edtView = b.dataset.v; edtReload(); }));
   S.wxR = day ? { a: focus, b: focus, day: true } : { a: iso(mon), b: iso(sun), day: false };
   wxMount('edt');
+  fitCal(); requestAnimationFrame(fitCal);
 }
+// Emploi du temps : la hauteur d'une heure s'ajuste pour que toute la grille tienne dans l'écran (sans défilement vertical)
+function fitCal() {
+  const cal = document.querySelector('.calw[data-n]'); if (!cal) return;
+  const n = +cal.dataset.n, lg = document.querySelector('.card .legend');
+  const top = cal.getBoundingClientRect().top + scrollY;
+  const avail = innerHeight - top - 28 - (lg ? lg.offsetHeight + 8 : 0) - 16 - 14 - (() => { const sc = cal.querySelector('.cal'); return sc ? sc.offsetHeight - sc.clientHeight : 0; })();
+  const px = Math.max(28, Math.min(80, Math.floor(avail / n)));
+  cal.style.setProperty('--px', px + 'px');
+  cal.classList.toggle('tight', px < 50);
+}
+addEventListener('resize', () => fitCal());
 
 document.querySelectorAll('.side button').forEach((b) => (b.title = b.textContent.trim()));
 addEventListener('scroll', () => $('.top').classList.toggle('scrolled', scrollY > 4), { passive: true });

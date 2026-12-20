@@ -227,28 +227,79 @@
     const bx = (v, c) => `<div class="bx">${v ? esc(gtxt(v)) + (gnum(v) != null ? ' / 20' : '') : ''}${c ? `<small>Classe ${esc(gtxt(c))}</small>` : ''}</div>`;
     const moy = `<div class="mrow head"><span>Moyenne générale</span>${bx(o.avg, o.cls)}</div>` + subs.map((s) => `<div class="mrow">${bx(s.me, s.cls)}<span><b>${esc(s.name)}</b>${s.min || s.max ? `<i>Classe : min ${esc(gtxt(s.min))} · max ${esc(gtxt(s.max))}</i>` : ''}</span></div>`).join('');
     S.testSubs = subs.map((x) => ({ id: x.id, name: x.name }));
+    const subOpts = S.testSubs.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('');
     const sf = S.sub === 'moy';
     view(`<div class="subtabs"><button data-s="eval" aria-pressed="${!sf}">Évaluations</button><button data-s="moy" aria-pressed="${sf}">Moyennes</button></div>${periodTabs(198, 'g')}
       <div class="card" style="margin-top:10px">${sf ? moy : `<div class="wrap"><table><thead><tr><th>Disciplines</th><th>Classe</th><th>Moyennes</th><th>Évaluations</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="mute">Aucune note sur cette période.</td></tr>'}
         <tr class="gen"><td class="r gl" colspan="2">Moyenne générale</td><td class="c-avg">${o.avg ? esc(gtxt(o.avg)) : '–'}</td><td colspan="2" class="mute note" style="font-weight:400">${o.cls ? 'Moyenne de la classe : ' + esc(gtxt(o.cls)) + ' · ' : ''}calculée par Pronote · notes soulignées = récentes</td></tr></tbody></table></div>
-        <div class="sim" id="testnote" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"><b>Test de note</b> <select id="tsub" style="width:auto;max-width:240px">${S.testSubs.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select> note <input id="tval" type="number" min="0" step="0.25" placeholder="15" aria-label="Note"> / <input id="ton" type="number" min="1" value="20" aria-label="Sur"> coef <input id="tcoef" type="number" min="0.25" step="0.25" value="1" aria-label="Coefficient"> <span class="num" id="tres"></span></div>
+        <div class="tools"><section class="tool" id="testnote"><h3>Test de note</h3><p class="th">Et si j'avais cette note ?</p><div class="f"><span>Matière</span><select id="tsub" aria-label="Matière">${subOpts}</select></div><div class="frow"><label class="f">Note<input id="tval" type="number" inputmode="decimal" min="0" step="0.25" placeholder="15"></label><label class="f">Sur<input id="ton" type="number" inputmode="decimal" min="1" value="20"></label><label class="f">Coef<input id="tcoef" type="number" inputmode="decimal" min="0.25" step="0.25" value="1"></label></div><div class="res" id="tres" role="status" data-hint="Entre une note pour voir l'effet sur tes moyennes"></div></section><section class="tool" id="goalnote"><h3>Objectif de moyenne</h3><p class="th">Quelle note pour atteindre ma moyenne ?</p><div class="f"><span>Matière</span><select id="gsub" aria-label="Matière">${subOpts}</select></div><div class="frow"><label class="f">Objectif<input id="gval" type="number" inputmode="decimal" min="0" max="20" step="0.25" placeholder="14"></label><label class="f">Nb d'éval.<input id="gnb" type="number" inputmode="numeric" min="1" max="20" step="1" value="1"></label><label class="f">Coef<input id="gcoef" type="number" inputmode="decimal" min="0.25" step="0.25" value="1"></label></div><div class="res" id="gres" role="status" data-hint="Entre ta moyenne visée pour voir la note à avoir"></div></section></div>
         <p class="mute" style="margin:14px 0 4px"><b>Légende</b> · note <sup>(x)</sup> : coefficient · note <sub>/X</sub> : note sur X · gris : non comptabilisée (absence, dispense…)</p>`}</div>`);
     $$('.subtabs button').forEach((b) => (b.onclick = () => { S.sub = b.dataset.s; loadNotes().catch(fail); }));
+    enhanceSelect($('#tsub')); enhanceSelect($('#gsub'));
   }
   // Test de note : effet d'une note hypothétique sur la matière et sur la moyenne générale (décalage appliqué aux moyennes officielles)
   function testNote() {
-    const out = $('#tres'); if (!out) return; out.textContent = '';
+    const out = $('#tres'); if (!out) return; out.innerHTML = ''; out.dataset.s = '';
     const o = S.ov, s = S.testSubs && S.testSubs[+$('#tsub').value], x = parseFloat(String($('#tval').value).replace(',', '.'));
     if (!o || !s || !Number.isFinite(x)) return;
     const of = parseFloat($('#ton').value) || 20, cf = parseFloat(String($('#tcoef').value).replace(',', '.')), hyp = { sid: s.id, subject: s.name, date: '9999', v: { k: 0, p: x }, of: { k: 0, p: of }, coef: Number.isFinite(cf) && cf > 0 ? cf : 1, opt: false };
     const mine = o.grades.filter((g) => g.sid === s.id), a0 = subAvg(mine), a1 = subAvg([...mine, hyp]), g0 = genAvg(o.grades), g1 = genAvg(o.grades.concat(hyp));
     const off = o.subjects.find((z) => z.id === s.id), so = off ? gnum(off.me) : null, og = gnum(o.avg);
     const sa0 = so != null ? so : a0, sa1 = a0 == null ? a1 : sa0 + (a1 - a0), ga0 = og != null ? og : g0, ga1 = g0 == null ? g1 : ga0 + (g1 - g0);
-    const sg = (v) => (v >= 0 ? '+' : '−') + fmt(Math.abs(v));
-    out.textContent = `→ ${s.name} : ${fmt(sa1)}${sa0 != null && sa1 != null ? ` (${sg(sa1 - sa0)})` : ''} · moyenne générale : ${fmt(ga1)}${ga0 != null && ga1 != null ? ` (${sg(ga1 - ga0)})` : ''}`;
-    out.style.color = ga0 == null || ga1 >= ga0 ? 'var(--good)' : 'var(--bad)';
+    const dl = (v, w) => (w == null || v == null ? '' : ` <small class="${v >= w ? 'up' : 'dn'}">${v >= w ? '▲ +' : '▼ −'}${fmt(Math.abs(v - w))}</small>`);
+    out.innerHTML = `<div><span>${esc(s.name)}</span><b>${fmt(sa1)}</b>${dl(sa1, sa0)}</div><div><span>Moyenne générale</span><b>${fmt(ga1)}</b>${dl(ga1, ga0)}</div>`;
+    out.dataset.s = ga0 == null || ga1 >= ga0 ? 'ok' : 'bad';
   }
-  document.addEventListener('input', (e) => { if (e.target.closest('#testnote')) testNote(); });
+  // Objectif de moyenne : quelle note faut-il avoir (en moyenne) aux n prochaines évaluations pour atteindre la moyenne souhaitée dans la matière ?
+  function goalNote() {
+    const out = $('#gres'); if (!out) return;
+    const o = S.ov, s = S.testSubs && S.testSubs[+$('#gsub').value], T = parseFloat(String($('#gval').value).replace(',', '.')), n = Math.floor(parseFloat($('#gnb').value) || 0), k = parseFloat(String($('#gcoef').value).replace(',', '.')) || 1;
+    out.innerHTML = ''; out.dataset.s = '';
+    if (!o || !s || !Number.isFinite(T) || n < 1) return;
+    let S0 = 0, C0 = 0;
+    for (const g of o.grades.filter((g) => g.sid === s.id)) { if (!usable(g)) continue; S0 += on20(g.v, g.of) * wOf(g); C0 += wOf(g); }
+    const W = n * k, need = (T * (C0 + W) - S0) / W; // note sur 20 à avoir à chaque évaluation
+    const cur = C0 ? `Moyenne actuelle : ${fmt(S0 / C0)}` : 'Aucune note pour l\'instant', plural = n > 1 ? 's' : '';
+    if (need > 20 + 1e-9) { out.innerHTML = `<div class="big">Objectif impossible</div><div class="sub">Même avec 20/20 à ${n} évaluation${plural}, tu plafonnes à ${fmt((S0 + 20 * W) / (C0 + W))}. ${cur}.</div>`; out.dataset.s = 'bad'; return; }
+    if (need <= 0) { out.innerHTML = `<div class="big">Déjà atteint</div><div class="sub">Même avec 0/20, tu restes à ${fmt(S0 / (C0 + W))} ou plus. ${cur}.</div>`; out.dataset.s = 'ok'; return; }
+    const alt = n > 1 ? `<div class="sub">ou ${n - 1} × 20/20 puis ${fmt(Math.max(0, (T * (C0 + W) - S0 - 20 * k * (n - 1)) / k))}/20</div>` : '';
+    out.innerHTML = `<div class="big">${fmt(need)} <small>/ 20</small></div><div class="sub">à chacune des ${n} évaluation${plural} · ${cur}</div>${alt}`;
+    out.dataset.s = need > 16 ? 'mid' : 'ok';
+  }
+  // Liste déroulante au style de l'application (remplace le menu natif des outils de la page Notes)
+  function enhanceSelect(sel) {
+    if (!sel || sel.dataset.cd) return;
+    sel.dataset.cd = '1'; sel.style.display = 'none';
+    const wrap = document.createElement('span'); wrap.className = 'cdd';
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'cdd-b'; btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+    const ul = document.createElement('ul'); ul.className = 'cdd-l'; ul.setAttribute('role', 'listbox'); ul.hidden = true;
+    const label = () => { btn.textContent = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : ''; };
+    const close = () => { ul.hidden = true; btn.setAttribute('aria-expanded', 'false'); wrap.classList.remove('open'); };
+    const open = () => {
+      ul.hidden = false; btn.setAttribute('aria-expanded', 'true'); wrap.classList.add('open');
+      const cur = ul.querySelector('[aria-selected="true"]'); if (cur) ul.scrollTop = Math.max(0, cur.offsetTop - ul.clientHeight / 2);
+    };
+    [...sel.options].forEach((o, i) => {
+      const li = document.createElement('li'); li.setAttribute('role', 'option'); li.textContent = o.textContent; li.dataset.i = i;
+      li.setAttribute('aria-selected', String(i === sel.selectedIndex));
+      li.onclick = () => {
+        sel.selectedIndex = i; ul.querySelectorAll('li').forEach((x) => x.setAttribute('aria-selected', String(x === li)));
+        label(); close(); sel.dispatchEvent(new Event('input', { bubbles: true })); btn.focus();
+      };
+      ul.appendChild(li);
+    });
+    btn.onclick = () => (ul.hidden ? open() : close());
+    wrap.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { close(); btn.focus(); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault(); const n = sel.options.length;
+      const i = Math.min(n - 1, Math.max(0, sel.selectedIndex + (e.key === 'ArrowDown' ? 1 : -1)));
+      if (i !== sel.selectedIndex) ul.children[i].click(), open();
+    });
+    document.addEventListener('pointerdown', (e) => { if (!wrap.isConnected) return; if (!wrap.contains(e.target)) close(); });
+    label(); wrap.append(btn, ul); sel.after(wrap);
+  }
+  document.addEventListener('input', (e) => { if (e.target.closest('#testnote')) testNote(); if (e.target.closest('#goalnote')) goalNote(); });
 
   function gradeModal(x) {
     const st = (l, v) => (v && gnum(v) != null ? `<tr><td>${l}</td><td class="num">${fmt(gnum(v))}</td></tr>` : '');
@@ -318,23 +369,35 @@
     if (cluster.length) flush();
     return out;
   }
-  async function loadEdt() {
+  // Emploi du temps : la hauteur d'une heure s'ajuste pour que toute la grille tienne dans l'écran (sans défilement vertical)
+  function fitCal() {
+    const cal = document.querySelector('.calw[data-n]'); if (!cal) return;
+    const n = +cal.dataset.n, lg = document.querySelector('.card .legend');
+    const top = cal.getBoundingClientRect().top + scrollY;
+    const avail = innerHeight - top - 28 - (lg ? lg.offsetHeight + 8 : 0) - 16 - 14 - (() => { const sc = cal.querySelector('.cal'); return sc ? sc.offsetHeight - sc.clientHeight : 0; })();
+    const px = Math.max(28, Math.min(80, Math.floor(avail / n)));
+    cal.style.setProperty('--px', px + 'px');
+    cal.classList.toggle('tight', px < 50);
+  }
+  addEventListener('resize', () => fitCal());
+async function loadEdt() {
     const dayV = S.edtView === 'day', base = nextSchoolDay(new Date()), f = addDays(base, S.dayOff), focus = iso(f);
     const mon = mondayOf(dayV ? f : addDays(base, S.week * 7)), sun = addDays(mon, 6);
     const r = await PN.call('timetable', { date: iso(mon) }); S.cl = r.classes;
-    const m = (t) => +t.slice(11, 13) * 60 + +t.slice(14, 16), PX = dayV ? 80 : 56, today = iso(new Date());
+    const m = (t) => +t.slice(11, 13) * 60 + +t.slice(14, 16), PX = 48, today = iso(new Date());
     const all = r.classes.filter((c) => !dayV || c.start.slice(0, 10) === focus), H0 = Math.min(8, Math.floor(Math.min(480, ...all.map((c) => m(c.start))) / 60)), H1 = Math.max(18, Math.ceil(Math.max(1080, ...all.map((c) => m(c.end))) / 60));
-    const hours = Array.from({ length: H1 - H0 }, (_, k) => `<div class="hr" style="height:${PX}px">${pad(H0 + k)}:00</div>`).join('');
+    const hours = Array.from({ length: H1 - H0 }, (_, k) => `<div class="hr" style="height:var(--px)">${pad(H0 + k)}:00</div>`).join('');
     const cols = [...Array(7)].map((_, k) => {
       const d = addDays(mon, k), key = iso(d); if (dayV && key !== focus) return '';
       const items = lanes(r.classes.map((c, i) => ({ c, i, s: m(c.start), e: m(c.end) })).filter((x) => x.c.start.slice(0, 10) === key));
-      const blocks = items.map(({ c, i, s, e, lane, n }) => { const bg = c.canceled ? '#333' : c.color || `hsl(${hue(c.subject)} 70% 38%)`; return `<div class="blk lane ${c.canceled ? 'off' : ''} ${stCls(c)}" role="button" tabindex="0" data-c="${i}" style="top:${((s - H0 * 60) / 60) * PX}px;height:${((e - s) / 60) * PX}px;left:calc(${(lane / n) * 100}% + 2px);width:calc(${100 / n}% - 4px);right:auto;background:${esc(bg)};color:${c.canceled ? '#ddd' : inkOn(bg)}">${c.test ? '<span class="dots"><span class="dot ctl">!</span></span>' : ''}<b>${esc(hhmm(c.start))} - ${esc(hhmm(c.end))}${c.canceled ? ' · annulé' : c.status ? ' · ' + esc(c.status) : ''}</b>${esc(c.subject)}<br>${esc(c.teachers.join(', '))}${c.rooms.length ? '<br>' + esc(c.rooms.join(', ')) : ''}${c.notes ? '<br><i>' + esc(c.notes) + '</i>' : ''}</div>`; }).join('');
-      return `<div class="dcol ${key === today ? 'today' : ''}"><div class="dh">${esc(d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))}</div><div class="dbody" style="height:${(H1 - H0) * PX}px;--px:${PX}px">${blocks}</div></div>`;
+      const blocks = items.map(({ c, i, s, e, lane, n }) => { const bg = c.canceled ? '#333' : c.color || `hsl(${hue(c.subject)} 70% 38%)`; return `<div class="blk lane ${c.canceled ? 'off' : ''} ${stCls(c)}" role="button" tabindex="0" data-c="${i}" style="top:calc(${(s - H0 * 60) / 60}*var(--px));height:calc(${(e - s) / 60}*var(--px));left:calc(${(lane / n) * 100}% + 2px);width:calc(${100 / n}% - 4px);right:auto;background:${esc(bg)};color:${c.canceled ? '#ddd' : inkOn(bg)}">${c.test ? '<span class="dots"><span class="dot ctl">!</span></span>' : ''}<b>${esc(hhmm(c.start))} - ${esc(hhmm(c.end))}${c.canceled ? ' · annulé' : c.status ? ' · ' + esc(c.status) : ''}</b>${esc(c.subject)}<br>${esc(c.teachers.join(', '))}${c.rooms.length ? '<br>' + esc(c.rooms.join(', ')) : ''}${c.notes ? '<br><i>' + esc(c.notes) + '</i>' : ''}</div>`; }).join('');
+      return `<div class="dcol ${key === today ? 'today' : ''}"><div class="dh">${esc(d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))}</div><div class="dbody" style="height:calc(${H1 - H0}*var(--px))">${blocks}</div></div>`;
     }).join('');
     const fr = (d) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-    view(`<div class="subtabs"><button data-v="day" aria-pressed="${dayV}">JOUR</button><button data-v="week" aria-pressed="${!dayV}">SEMAINE</button></div><div class="card">${weekNav(dayV ? esc(longDate(focus)) : `${esc(fr(mon))} – ${esc(fr(sun))}`, 'e')}<div class="cal"><div class="axis"><div class="dh"></div>${hours}</div>${cols}</div><div class="mute legend"><span><span class="dot ctl">!</span> contrôle</span><span>Touche un cours pour le détail</span></div></div>`);
+    view(`<div class="subtabs"><button data-v="day" aria-pressed="${dayV}">JOUR</button><button data-v="week" aria-pressed="${!dayV}">SEMAINE</button></div><div class="card">${weekNav(dayV ? esc(longDate(focus)) : `${esc(fr(mon))} – ${esc(fr(sun))}`, 'e')}<div class="calw" data-n="${H1 - H0}" style="--px:${PX}px"><div class="axis"><div class="dh"></div>${hours}</div><div class="cal">${cols}</div></div><div class="mute legend"><span><span class="dot ctl">!</span> contrôle</span><span>Touche un cours pour le détail</span></div></div>`);
     S.wxR = dayV ? { a: focus, b: focus, day: true } : { a: iso(mon), b: iso(sun), day: false };
     wxMount('edt');
+    fitCal(); requestAnimationFrame(fitCal);
     wire('e', (d, reset) => { if (reset) { S.week = 0; S.dayOff = 0; } else if (dayV) S.dayOff += d; else S.week += d; }, () => loadEdt().catch(fail));
     $$('.subtabs button').forEach((b) => (b.onclick = () => { S.edtView = b.dataset.v; loadEdt().catch(fail); }));
   }
@@ -428,9 +491,10 @@
     S.tab = name; setNav(false); closeModal(); $('#appErr').textContent = '';
     $$('.side [data-tab]').forEach((b) => (b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     $('#ptitle').textContent = TITLES[name]; $('#view').innerHTML = skel(name);
+    scrollTo({ top: 0, left: 0, behavior: 'instant' });
     const my = ++S.seq;
     LOADERS[name]().catch((e) => { if (my === S.seq) fail(e); });
-    scrollTo(0, 0);
+    scrollTo({ top: 0, left: 0, behavior: 'instant' }); requestAnimationFrame(() => scrollTo({ top: 0, left: 0, behavior: 'instant' })); // changement d'onglet (menu mobile compris) : on repart toujours du haut de la page
   }
   $$('.side [data-tab]').forEach((b) => (b.onclick = () => openTab(b.dataset.tab)));
   document.addEventListener('click', (e) => {

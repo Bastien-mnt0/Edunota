@@ -3,8 +3,15 @@
    Aucun mot de passe n'est conservé : seul le jeton de reconnexion fourni par Pronote peut l'être, et uniquement si l'utilisateur le demande. */
 (() => {
   const RELAY = ['localhost', '127.0.0.1'].includes(location.hostname) ? '' : 'https://edunota-relay.onrender.com'; // en local : server.js (même adresse) ; en ligne : relais
-  // Réveille le relais (offre gratuite : il s'endort après inactivité) dès l'arrivée sur la page, pendant que l'élève saisit ses informations.
-  try { fetch(RELAY + '/healthz', { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(() => {}); } catch {}
+  // Réveil du relais (hébergement gratuit : il s'endort après quelques minutes sans visite et met ~50 s à redémarrer) : dès l'arrivée sur la page,
+  // au retour sur l'onglet, et avant chaque requête (on attend son réveil au lieu d'échouer).
+  let relayUp = 0, relayWake = null;
+  function wakeRelay() {
+    if (PN.demo) return Promise.resolve();
+    if (Date.now() - relayUp < 4 * 60e3) return Promise.resolve();
+    if (!relayWake) relayWake = fetch(RELAY + '/healthz', { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(70000) }).then((r) => { if (r.ok) relayUp = Date.now(); }).catch(() => {}).finally(() => { relayWake = null; });
+    return relayWake;
+  }
   const KEEP = 'pn-refresh', DEVICE = 'pn-device', SID = 'pn-sid', RES = 'pn-res', CHILD = 'pn-child'; // CHILD : rang du dernier enfant consulté (compte parent), sur cet appareil
   const jget = (st, k) => { try { const v = st.getItem(k); return v == null ? null : JSON.parse(v); } catch { return null; } };
   const jset = (st, k, v) => { try { st.setItem(k, JSON.stringify(v)); } catch {} };
@@ -12,10 +19,13 @@
 
   class PNError extends Error { constructor(message, code, status) { super(message); this.code = code; this.status = status; } }
   const PN = { demo: false, sid: null, user: null, refresh: null, keep: false, memo: new Map(), denied: new Set(), onExpired: () => {} };
+  wakeRelay();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeRelay(); });
 
   const device = () => { let d = jget(localStorage, DEVICE); if (typeof d !== 'string' || !/^[0-9a-f-]{36}$/i.test(d)) { d = crypto.randomUUID(); jset(localStorage, DEVICE, d); } return d; };
 
   async function post(path, body, { blob = false, timeout = 90e3 } = {}) {
+    await wakeRelay();
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout);
     let res;
     try { res = await fetch(RELAY + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal, cache: 'no-store', credentials: 'omit' }); }
