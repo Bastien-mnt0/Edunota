@@ -74,13 +74,21 @@
   }
   let lastRelogin = 0;
   async function secured(fn) {
+    const sid0 = PN.sid; // session utilisée au départ de cette requête
     try { return await fn(); }
     catch (e) {
       if (e.code !== 'expired' || PN.demo) throw e;
+      // Le relais a perdu la session (redémarrage, mise en veille) : plusieurs requêtes échouent en même temps. Si une autre a déjà rétabli la session,
+      // celle-ci n'a pas à déconnecter : on attend la reconnexion en cours puis on rejoue simplement avec la nouvelle session.
+      if (reloginP) { try { await reloginP; } catch { PN.onExpired(); throw new PNError('Session expirée : reconnecte-toi.', 'expired', 401); } }
+      if (PN.sid && PN.sid !== sid0) {
+        try { return await fn(); }
+        catch (e3) { if (e3.code === 'expired') { PN.onExpired(); throw new PNError('Session expirée : reconnecte-toi.', 'expired', 401); } throw e3; }
+      }
       // Une reconnexion toute récente n'a pas rétabli la session : on s'arrête (retour à l'écran de connexion) au lieu de boucler et d'épuiser les tentatives autorisées.
       if (Date.now() - lastRelogin < 20e3 && !reloginP) { PN.onExpired(); throw new PNError('Session expirée : reconnecte-toi.', 'expired', 401); }
       if (!reloginP) lastRelogin = Date.now();
-      try { await relogin(); } catch { PN.onExpired(); throw new PNError('Session expirée : reconnecte-toi.', 'expired', 401); }
+      try { await relogin(); } catch (er) { console.warn('EDUNOTA : reconnexion automatique impossible —', er && er.message); PN.onExpired(); throw new PNError('Session expirée : reconnecte-toi.', 'expired', 401); }
       try { return await fn(); }
       catch (e2) { if (e2.code === 'expired') { PN.onExpired(); throw new PNError('Session expirée : reconnecte-toi.', 'expired', 401); } throw e2; }
     }

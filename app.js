@@ -91,10 +91,11 @@ async function post(url, body, tries) {
   }
   throw last && last.name === 'AbortError' ? new Error('Connexion trop lente : réessaie dans un instant') : last || new Error('Relais injoignable');
 }
-async function api(path, data) {
+async function api(path, data, retried) {
   if (S.demo) return window.EdunotaDemo.api(path, data); // démonstration : données fictives locales, aucun appel réseau
   const read = /verbe=get/.test(path) && !/login|doubleauth/.test(path); // les lectures peuvent être rejouées sans risque
-  const r = await post(PROXY_URL + '/api/ed', JSON.stringify({ path, data, token: /doubleauth\.awp/.test(path) ? undefined : S.token,
+  const sentToken = S.token; // jeton envoyé : si une autre réponse l'a renouvelé entre-temps, un code 52x peut n'être qu'un jeton périmé
+  const r = await post(PROXY_URL + '/api/ed', JSON.stringify({ path, data, token: /doubleauth\.awp/.test(path) ? undefined : sentToken,
  t2fa: /login\.awp|doubleauth\.awp/.test(path) ? S.t2fa : undefined, cookies: S.cookies }), read ? 2 : 1);
   const o = await r.json().catch(() => ({ error: 'Relais injoignable : réessaie dans un instant.' }));
   if (o.error) throw new Error(o.error);
@@ -106,6 +107,8 @@ async function api(path, data) {
   const authCall = /login\.awp|doubleauth\.awp/.test(path);
   if (authCall) S.dbg = (S.dbg ? S.dbg + ' | ' : '') + path.replace(/^.*\/(\w+)\.awp.*$/, '$1') + ':' + (o.json && o.json.code) + ' hdr=' + (o.token ? o.token.length : 0) + ' 2fa=' + (o.t2fa ? o.t2fa.length : 0) + ' corps=' + (o.json && o.json.token ? o.json.token.length : 0) + ' data=' + (o.json && o.json.data ? Object.keys(o.json.data).slice(0, 6).join('+') : '-') + ' ck=' + Object.keys(o.cookies || {}).join('+');
   if (o.json && [520, 521, 525].includes(o.json.code) && !authCall) {
+    // Les requêtes lancées en parallèle se croisent : ÉcoleDirecte renouvelle le jeton à chaque réponse. Avant de déconnecter, on rejoue une fois avec le jeton le plus récent.
+    if (!retried) { await new Promise((ok) => setTimeout(ok, S.token !== sentToken ? 50 : 500)); return api(path, data, true); }
     sess.clear(); show('login'); $('#loginErr').textContent = 'Session expirée : reconnecte-toi.';
     throw new Error('Session expirée');
   }
