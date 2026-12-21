@@ -97,7 +97,8 @@ let renewing = null;
 function renew() {
   if (!renewing) renewing = (async () => {
     const k = store.get(RENEW_KEY, null);
-    if (!S.keep || S.demo || !k || !k.at) return false;
+    if (!S.keep || S.demo) return false;
+    if (!k || !k.at) return savedLogin();
     const old = { token: S.token, cookies: S.cookies };
     let ok = false;
     try {
@@ -114,6 +115,24 @@ function renew() {
     return ok;
   })().finally(() => { renewing = null; });
   return renewing;
+}
+// Sans jeton de renouvellement : reconnexion avec le mot de passe gardé par le gestionnaire du navigateur (jamais par le site)
+async function savedLogin() {
+  if (!window.PasswordCredential) return false;
+  const c = await navigator.credentials.get({ password: true, mediation: 'silent' }).catch(() => null);
+  if (!c || !c.password || c.id !== store.get('ed-id', null)) return false;
+  const old = { token: S.token, cookies: S.cookies, uuid: S.uuid };
+  let ok = false;
+  try {
+    const g = await (await fetch(PROXY_URL + '/api/gtk', { method: 'POST' })).json();
+    S.token = ''; S.cookies = g.cookies || {}; S.uuid = crypto.randomUUID();
+    const fa = faStore.get(c.id);
+    const res = await api('/v3/login.awp', { identifiant: c.id, motdepasse: c.password, isRelogin: false, ...(fa.length ? { cn: fa[0].cn, cv: fa[0].cv } : {}), sesouvenirdemoi: true, uuid: S.uuid, fa });
+    ok = !!res && res.code === 200;
+    if (ok) { if (res.token) S.token = res.token; S.t2fa = ''; sess.save(); }
+    else if (res && res.code === 505) await navigator.credentials.preventSilentAccess(); // refus : ne pas réessayer en boucle
+  } finally { if (!ok) Object.assign(S, old); }
+  return ok;
 }
 async function api(path, data, retried) {
   if (S.demo) return window.EdunotaDemo.api(path, data); // démonstration : données fictives locales, aucun appel réseau
@@ -203,6 +222,7 @@ async function login(fa = []) {
   const at = acc.accessToken || acc.access_token;
   if ($('#keep').checked && at) store.set(RENEW_KEY, { u: S.uuid, id: $('#id').value.trim(), at, tc: acc.typeCompte });
   else { try { localStorage.removeItem(RENEW_KEY); } catch {} if ($('#keep').checked) console.warn('Pas de jeton de renouvellement dans la réponse. Champs reçus :', Object.keys(acc)); }
+  if ($('#keep').checked && !at && window.PasswordCredential) navigator.credentials.store(new PasswordCredential({ id: $('#id').value.trim(), password: $('#pw').value })).catch(() => {});
   $('#pw').value = ''; $('#pw').type = 'password';
   const sel = $('#eleve');
   sel.innerHTML = S.eleves.map((e, i) => `<option value="${i}">${esc(e.prenom)} ${esc(e.nom || '')}</option>`).join('');
@@ -326,7 +346,7 @@ $('#qcmGo').onclick = async () => {
   } catch (e) { $('#qcmErr').textContent = e.message; }
   $('#qcmGo').disabled = false;
 };
-$('#logout').onclick = async () => { if (S.demo) { demoPurge(); S.out = true; location.reload(); return; } await cloud.flush(); S.out = true; clearTimeout(saveT); clearTimeout(cloud.timer); sess.clear(); location.reload(); };
+$('#logout').onclick = async () => { if (S.demo) { demoPurge(); S.out = true; location.reload(); return; } await cloud.flush(); S.out = true; clearTimeout(saveT); clearTimeout(cloud.timer); sess.clear(); if (navigator.credentials) await navigator.credentials.preventSilentAccess().catch(() => {}); location.reload(); };
 $('#eleve').onchange = (e) => { S.eleve = S.eleves[+e.target.value]; S.notes = null; S.hist = undefined; CF.t = null; CF.cur = null; CF.bin = false; CF.path = []; setWho(); sess.save(); openTab(S.tab); };
 
 // ---------- Onglets ----------
