@@ -48,13 +48,13 @@ const sess = {
     }
     return null;
   },
-  clear() { for (const name of ['sessionStorage', 'localStorage']) { try { window[name].removeItem(SESS); } catch {} } purgeHist(); if (window.Fam) Fam.clear('ed'); },
+  clear() { try { localStorage.removeItem(RENEW_KEY); } catch {} for (const name of ['sessionStorage', 'localStorage']) { try { window[name].removeItem(SESS); } catch {} } purgeHist(); if (window.Fam) Fam.clear('ed'); },
 };
 function restore() {
   if (window.Fam && Fam.wantsAdd()) return sess.clear();
   const v = sess.load();
   if (!v) { if (window.Fam) Fam.clear('ed'); return purgeHist(); }
-  if (Date.now() - v.at > 12 * 3600e3 || !(v.e || []).length) return sess.clear(); // inactif depuis plus de 12 h
+  if ((!v.keep && Date.now() - v.at > 12 * 3600e3) || !(v.e || []).length) return sess.clear(); // inactif depuis plus de 12 h
   Object.assign(S, { token: v.t, cookies: v.c || {}, eleves: v.e, keep: v.keep, acc: v.ac || null, school: v.s || '', tab: ['home', 'viescolaire', 'dash', 'notes', 'edt', 'devoirs', 'messages', 'espaces', 'cloud', 'menu', 'pm'].includes(v.a) ? v.a : 'home' });
   S.eleve = S.eleves[v.i] || S.eleves[0];
   $('#eleve').innerHTML = S.eleves.map((e, i) => `<option value="${i}">${esc(e.prenom)} ${esc(e.nom || '')}</option>`).join('');
@@ -91,6 +91,30 @@ async function post(url, body, tries) {
   }
   throw last && last.name === 'AbortError' ? new Error('Connexion trop lente : réessaie dans un instant') : last || new Error('Relais injoignable');
 }
+// ---------- Renouvellement du jeton (« Rester connecté »), connexion « type mobile » : jamais le mot de passe ----------
+const RENEW_KEY = 'ed-renew';
+let renewing = null;
+function renew() {
+  if (!renewing) renewing = (async () => {
+    const k = store.get(RENEW_KEY, null);
+    if (!S.keep || S.demo || !k || !k.at) return false;
+    const old = { token: S.token, cookies: S.cookies };
+    let ok = false;
+    try {
+      const g = await (await fetch(PROXY_URL + '/api/gtk', { method: 'POST' })).json();
+      S.token = ''; S.cookies = g.cookies || {};
+      const res = await api('/v3/login.awp', { identifiant: k.id, motdepasse: '', isReLogin: true, uuid: k.u, typeCompte: k.tc, accesstoken: k.at, sesouvenirdemoi: true, fa: faStore.get(k.id) });
+      ok = !!res && res.code === 200 && !!S.token;
+      if (ok) {
+        const a = res.data && res.data.accounts && res.data.accounts[0], at = a && (a.accessToken || a.access_token);
+        if (at) store.set(RENEW_KEY, { ...k, at });
+        sess.save();
+      } else console.warn('Renouvellement refusé', res && res.code, res && res.message);
+    } finally { if (!ok) Object.assign(S, old); }
+    return ok;
+  })().finally(() => { renewing = null; });
+  return renewing;
+}
 async function api(path, data, retried) {
   if (S.demo) return window.EdunotaDemo.api(path, data); // démonstration : données fictives locales, aucun appel réseau
   const read = /verbe=get/.test(path) && !/login|doubleauth/.test(path); // les lectures peuvent être rejouées sans risque
@@ -109,6 +133,7 @@ async function api(path, data, retried) {
   if (o.json && [520, 521, 525].includes(o.json.code) && !authCall) {
     // Les requêtes lancées en parallèle se croisent : ÉcoleDirecte renouvelle le jeton à chaque réponse. Avant de déconnecter, on rejoue une fois avec le jeton le plus récent.
     if (!retried) { await new Promise((ok) => setTimeout(ok, S.token !== sentToken ? 50 : 500)); return api(path, data, true); }
+    if (retried !== 2 && await renew()) return api(path, data, 2); // jeton périmé : on le renouvelle puis on rejoue
     sess.clear(); show('login'); $('#loginErr').textContent = 'Session expirée : reconnecte-toi.';
     throw new Error('Session expirée');
   }
@@ -163,7 +188,7 @@ const faStore = {
   clear() { try { localStorage.removeItem(FA_KEY); } catch {} },
 };
 async function login(fa = []) {
-  const res = await api('/v3/login.awp', { identifiant: $('#id').value.trim(), motdepasse: $('#pw').value, isRelogin: false, ...(fa.length ? { cn: fa[0].cn, cv: fa[0].cv } : {}), uuid: '', fa });
+  const res = await api('/v3/login.awp', { identifiant: $('#id').value.trim(), motdepasse: $('#pw').value, isRelogin: false, ...(fa.length ? { cn: fa[0].cn, cv: fa[0].cv } : {}), ...($('#keep').checked ? { sesouvenirdemoi: true, uuid: S.uuid } : { uuid: '' }), fa });
   if (res.code === 250) { if (fa.length) faStore.clear(); return startQcm(); } // 250 = QCM exigé (clés absentes ou refusées)
   if (res.code === 505) { const e = new Error('Connexion refusée'); e.securityMail = true; throw e; } // mot de passe refusé ou e-mail de sécurité déclenché : popup d'aide (voir mailPopup)
   if (res.code !== 200) throw new Error((res.message || 'Connexion refusée') + ' [étape : connexion, code ' + res.code + '] {' + S.dbg + '}');
@@ -175,6 +200,9 @@ async function login(fa = []) {
   if ($('#keep').checked) store.set('ed-id', $('#id').value.trim()); else try { localStorage.removeItem('ed-id'); } catch {} // l'identifiant n'est mémorisé qu'avec « Rester connecté »
   if (S.faSave && $('#keep').checked) faStore.set($('#id').value, S.faSave); else if (!$('#keep').checked) faStore.clear();
   S.faSave = null;
+  const at = acc.accessToken || acc.access_token;
+  if ($('#keep').checked && at) store.set(RENEW_KEY, { u: S.uuid, id: $('#id').value.trim(), at, tc: acc.typeCompte });
+  else { try { localStorage.removeItem(RENEW_KEY); } catch {} if ($('#keep').checked) console.warn('Pas de jeton de renouvellement dans la réponse. Champs reçus :', Object.keys(acc)); }
   $('#pw').value = ''; $('#pw').type = 'password';
   const sel = $('#eleve');
   sel.innerHTML = S.eleves.map((e, i) => `<option value="${i}">${esc(e.prenom)} ${esc(e.nom || '')}</option>`).join('');
@@ -255,7 +283,7 @@ async function doLogin() {
   $('#loginErr').textContent = '';
   $('#go').disabled = true;
   try {
-    S.t2fa = ''; S.dbg = ''; S.tokenAlt = null; S.token = ''; S.cookies = {}; // repartir de zéro : un ancien jeton envoyé au login ferait répondre 52x
+    S.t2fa = ''; S.dbg = ''; S.tokenAlt = null; S.token = ''; S.cookies = {}; S.uuid = crypto.randomUUID(); // repartir de zéro : un ancien jeton envoyé au login ferait répondre 52x
     S.demo = false; // une connexion normale n'est jamais mélangée avec la démonstration
     const gate = await demoGate($('#id').value, $('#pw').value);
     if (gate === 'demo') { await startDemo(); $('#go').disabled = false; return; }
@@ -930,7 +958,7 @@ const docsHtml = (docs, extra = '') => !docs || !docs.length ? '' : `<div class=
   return `<div class="pj" data-id="${esc(d.id)}" data-type="${esc(d.type)}" data-name="${esc(d.name)}"${d.ent ? ` data-et="${esc(d.ent.type)}" data-ei="${esc(d.ent.id)}"` : ''}><span class="pjn">${esc(d.name)}</span><span class="tag">${esc((e || 'fichier').toUpperCase())}</span><span class="pja">${MIME[e] ? '<button type="button" class="pjb" data-act="view">Aperçu</button>' : ''}<button type="button" class="pjb" data-act="dl">Télécharger</button>${extra}</span><div class="pjm err" role="alert"></div><div class="pjv"></div></div>`;
 }).join('')}</div>`;
 const files = new Map();
-async function fileBlob(d) {
+async function fileBlob(d, again) {
   const key = d.type + ':' + d.id;
   if (files.has(key)) return files.get(key);
   const r = await net(PROXY_URL + '/api/ed-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: d.id, type: d.type, entity: d.ent, token: S.token, cookies: S.cookies }) }).catch(() => null);
@@ -939,6 +967,7 @@ async function fileBlob(d) {
   if (t) { S.token = t; sess.save(); }
   if (!r.ok) {
     const o = await r.json().catch(() => ({}));
+    if ([520, 521, 525].includes(o.code) && !again && await renew()) return fileBlob(d, true);
     if ([520, 521, 525].includes(o.code)) { sess.clear(); show('login'); $('#loginErr').textContent = 'Session expirée : reconnecte-toi.'; }
     throw new Error((o.error || 'Fichier indisponible') + (o.detail ? ' [' + o.detail + ']' : ''));
   }
@@ -1459,7 +1488,7 @@ async function clSend(file, name, dest) {
   if (o.token) S.token = o.token;
   if (o.cookies) S.cookies = o.cookies;
   sess.save();
-  if (o.json && [520, 521, 525].includes(o.json.code)) throw clExpired();
+  if (o.json && [520, 521, 525].includes(o.json.code)) { if (await renew()) throw new Error('Session renouvelée : relance l’envoi.'); throw clExpired(); }
   if (!r.ok || o.error || !o.json || o.json.code !== 200) throw new Error(o.error || (o.json && o.json.message) || 'envoi impossible');
 }
 async function clUpload(list) {
