@@ -197,7 +197,7 @@ function famSync() {
   Fam.refresh({ sys: 'ed', on, cur, pick });
   if (h != null && h !== cur) pick(h);
 }
-function setWho() { $('#demoPill').classList.toggle('hidden', !S.demo); $('#school').textContent = (S.school || S.eleve.nomEtablissement || '').replace(/^(.{8,}?)\s*\1/, '$1'); $('#who').textContent = (isParent() ? 'Suivi de ' : '') + `${S.eleve.prenom} ${S.eleve.nom || ''}`.trim(); syncDp(); famSync(); }
+function setWho() { $('#demoPill').classList.toggle('hidden', !S.demo); $('#school').textContent = (S.school || S.eleve.nomEtablissement || '').replace(/^(.{8,}?)\s*\1/, '$1'); $('#who').textContent = (isParent() ? 'Suivi de ' : '') + `${S.eleve.prenom} ${S.eleve.nom || ''}`.trim(); syncDp(); famSync(); window.bulSync?.(); }
 // Clés du QCM de sécurité (cn/cv, réutilisables selon la doc) : gardées uniquement avec « Rester connecté », pour un seul identifiant.
 // Elles ne remplacent pas le mot de passe : il reste obligatoire à chaque connexion. Effacées si l'API les refuse.
 const FA_KEY = 'ed-fa';
@@ -353,12 +353,12 @@ $('#eleve').onchange = (e) => { S.eleve = S.eleves[+e.target.value]; S.notes = n
 function openTab(name) {
   if (name === 'menu' && !dpOn()) name = 'home'; // élève non demi-pensionnaire : pas de menu
   S.tab = name; setNav(false);
-  $('#ptitle').textContent = { home: 'Accueil', viescolaire: 'Vie scolaire', dash: 'Analyse', notes: 'Notes et Moyennes', edt: 'Emploi du temps', devoirs: 'Cahier de texte', messages: 'Messagerie', espaces: 'Espaces de travail', cloud: 'Cloud', menu: 'Menu de la cantine', pm: 'Porte-monnaie' }[name];
+  $('#ptitle').textContent = { home: 'Accueil', viescolaire: 'Vie scolaire', dash: 'Analyse', notes: 'Notes et Moyennes', edt: 'Emploi du temps', devoirs: 'Cahier de texte', messages: 'Messagerie', espaces: 'Espaces de travail', cloud: 'Cloud', menu: 'Menu de la cantine', pm: 'Porte-monnaie', bulletin: 'Bulletin' }[name];
   document.querySelectorAll('[data-tab]').forEach((b) => (b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $('#appErr').textContent = '';
   $('#view').innerHTML = skel(name);
   scrollTo({ top: 0, left: 0, behavior: 'instant' }); requestAnimationFrame(() => scrollTo({ top: 0, left: 0, behavior: 'instant' })); // changement d'onglet (menu mobile compris) : on repart toujours du haut de la page
-  ({ home: loadHome, viescolaire: loadVie, dash: loadDash, notes: loadNotes, edt: loadEdt, devoirs: loadDevoirs, messages: () => loadMessages(), espaces: () => loadSpaces(), cloud: () => { if (CF.bin) { CF.bin = false; CF.cur = null; } cloud.push(2500, true); return loadFiles(null, !CF.t || Date.now() - CF.t.at > 30e3); }, menu: () => loadMenu(), pm: loadPM })[name]().catch((e) => { $('#view').innerHTML = ''; $('#appErr').textContent = e.message; });
+  ({ home: loadHome, viescolaire: loadVie, dash: loadDash, notes: loadNotes, edt: loadEdt, devoirs: loadDevoirs, messages: () => loadMessages(), espaces: () => loadSpaces(), cloud: () => { if (CF.bin) { CF.bin = false; CF.cur = null; } cloud.push(2500, true); return loadFiles(null, !CF.t || Date.now() - CF.t.at > 30e3); }, menu: () => loadMenu(), pm: loadPM, bulletin: () => window.loadBul() })[name]().catch((e) => { $('#view').innerHTML = ''; $('#appErr').textContent = e.message; });
 }
 document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => openTab(b.dataset.tab)));
 

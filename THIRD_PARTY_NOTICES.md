@@ -28,3 +28,7 @@ Licensed under the Apache License, Version 2.0 (the "License"); you may not use 
 
 - **Licence** : Apache License 2.0 (SPDX : `Apache-2.0`)
 - **Usage** : lecture des menus de cantine dans le navigateur. Ils ne sont pas inclus dans ce dépôt : ils sont chargés à la demande depuis cdnjs ou jsDelivr.
+
+## qrcode-generator 1.4.4 (qr-gen.js)
+Copyright (c) 2009 Kazuhiko Arase. Licence MIT. https://github.com/kazuhikoarase/qrcode-generator
+"QR Code" est une marque de DENSO WAVE INCORPORATED.

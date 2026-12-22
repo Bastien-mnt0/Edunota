@@ -88,6 +88,7 @@ const ROUTES = [
   /^\/v3\/cloud\/[A-Z0-9]\/[\w-]+(\/visibility)?\.awp$/,
   /^\/v3\/comptes\/detail\.awp$/,
   /^\/v3\/menusRestaurationScolaire\.awp$/,
+  /^\/v3\/elevesDocuments\.awp$/,
   /^\/v3\/messagerie\/contacts\/(professeurs|personnels)\.awp$/,
 ];
 const okRoute = (p) => {
@@ -133,7 +134,7 @@ http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && req.url === '/api/ed-file') {
       const { id, type, token, cookies, entity } = await readBody(req);
-      if (!okFileId(id, type) || !/^[A-Z_]+$/.test(String(type))) return send(res, 400, { error: 'fichier refusé' });
+      if (!okFileId(id, type) || !/^([A-Z_]+|Note)$/.test(String(type))) return send(res, 400, { error: 'fichier refusé' });
       const fp = `/v3/telechargement.awp?verbe=get&fichierId=${encodeURIComponent(id)}&leTypeDeFichier=${type}`, fo = { token: cleanToken(token), cookies: cleanCookies(cookies), data: type === 'FICHIER_MENU_RESTAURATION' ? { forceDownload: 0, idEtab: 0 } : type === 'CLOUD' && entity && /^[A-Z]$/.test(String(entity.type)) && Number.isInteger(Number(entity.id)) && Number(entity.id) > 0 ? { forceDownload: 0, idEntity: Number(entity.id), typeEntity: String(entity.type) } : {}, raw: true };
       let out, ct = '', tried = [];
       // Fichiers du cloud / espaces de travail : l'identifiant est un chemin (\\SERVEUR\cloud\...). On essaie plusieurs formes du chemin et plusieurs variantes de requête (POST/GET, version de l'API)

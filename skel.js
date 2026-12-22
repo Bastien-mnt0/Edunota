@@ -29,6 +29,7 @@
     espaces: () => box(rows(4, 1)),
     cloud: () => box(i('s')) + box(i('s') + pills(3)) + box(rows(6, 3), 'compact'),
     menu: () => box(i('select') + pills(2)) + n(3, day),
+    bulletin: () => box(i('s') + i('big')) + card(rows(6, 1)),
     pm: () => box(i('s') + i('big') + i('s')) + card(rows(6, 1)),
   };
   // Pronote : certaines pages sont mises en page différemment.
