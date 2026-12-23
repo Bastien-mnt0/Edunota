@@ -1,5 +1,5 @@
 /* Panneau de partage commun à EcoleDirecte et Pronote. Seuls le texte d'invitation et le lien sont partagés. */
-window.openShare = (url, text) => {
+window.openShare = (url, text, title = 'Inviter un ami') => {
   const full = text + ' ' + url, enc = encodeURIComponent;
   const sms = (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'sms:&body=' : 'sms:?body=') + enc(full);
   const icon = (d) => `<span class="shico">${d.startsWith('logo:') ? `<i class="shlogo ${d.slice(5)}" aria-hidden="true"></i>` : `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`}</span>`;
@@ -13,7 +13,7 @@ window.openShare = (url, text) => {
   box.className = 'shsheet';
   box.autofocus = true; // évite l'anneau de focus sur la croix à l'ouverture
   box.setAttribute('aria-labelledby', 'shtitle');
-  box.innerHTML = `<div class="shhead"><b id="shtitle">Inviter un ami</b><button type="button" class="shclose" data-sh="close" aria-label="Fermer">✕</button></div>
+  box.innerHTML = `<div class="shhead"><b id="shtitle">${title}</b><button type="button" class="shclose" data-sh="close" aria-label="Fermer">✕</button></div>
     <div class="shrow">${
       item('copy', 'Copier le lien', '<path d="M10 14a4 4 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1"/>') +
       item('sms', 'SMS', '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10.5h.01M12 10.5h.01M16 10.5h.01"/>', sms) +

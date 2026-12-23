@@ -79,6 +79,7 @@ const ROUTES = [
   /^\/v3\/cloud\/[A-Z]\/[\w-]+(\/visibility)?\.awp$/,
   /^\/v3\/comptes\/detail\.awp$/,
   /^\/v3\/menusRestaurationScolaire\.awp$/,
+  /^\/v3\/elevesDocuments\.awp$/,
   /^\/v3\/messagerie\/contacts\/(professeurs|personnels)\.awp$/,
 ];
 const okRoute = (p) => {
@@ -139,7 +140,7 @@ http.createServer(async (req, res) => {
     }
     if (pathname === '/api/ed-file') {
       const { id, type, token, cookies, entity } = await readJson(req);
-      if (!okFileId(id, type) || !/^[A-Z_]+$/.test(String(type))) return reply({ error: 'fichier refusé' }, 400);
+      if (!okFileId(id, type) || !/^([A-Z_]+|Note)$/.test(String(type))) return reply({ error: 'fichier refusé' }, 400);
       const fo = { token: cleanToken(token), cookies: cleanCookies(cookies), data: type === 'FICHIER_MENU_RESTAURATION' ? { forceDownload: 0, idEtab: 0 } : type === 'CLOUD' && entity && /^[A-Z]$/.test(String(entity.type)) && Number.isInteger(Number(entity.id)) && Number(entity.id) > 0 ? { forceDownload: 0, idEntity: Number(entity.id), typeEntity: String(entity.type) } : {}, raw: true };
       let out, ct = '', tried = [];
       const sid = String(id);

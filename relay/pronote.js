@@ -38,6 +38,9 @@ const loadPawnote = () => {
   const PAGE_OLD = 'if(!r)throw new b;try{';
   const PAGE_NEW = 'if(!r){if(/adresse IP[^<]{0,40}suspendue/i.test(a))throw new g;if(a.includes("momentan")&&a.includes("indisponible"))throw new w;if(a.includes("pas disponible"))throw new w;throw new b}try{';
   if (out.includes(PAGE_OLD)) out = out.replace(PAGE_OLD, PAGE_NEW); else console.error('Pawnote : correctif de la page de connexion non appliqué (code différent).');
+  // Bulletin : le décodeur de Pawnote suppose tous les champs présents et plante (« reading 'V' ») selon l'établissement. On récupère la réponse brute et on la lit nous-mêmes (readBulletin).
+  const BUL_OLD = 'return await(async(e,s,t)=>{if(0==Object.keys(t).length||t.message)throw new b;let n=t.ObjetListeAppreciations';
+  if (out.includes(BUL_OLD)) out = out.replace(BUL_OLD, 'return i.data[t.data];' + BUL_OLD); else console.error('Pawnote : correctif du bulletin non appliqué (code différent).');
   const m = new Module(file, module);
   m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file));
   m._compile(out + '\nexports.__solveChallenge=we;', file);
@@ -165,7 +168,36 @@ const userInfo = (e) => {
 };
 const period = (e, loc, id) => { const t = sec(e, loc); const p = t && t.periods.find((x) => x.id === String(id)); if (!p) throw new Fail('Période inconnue'); return p; };
 
+/* ---------- Bulletin : lecture tolérante de la page « Bulletins » (tout champ peut manquer) ---------- */
+const val = (x) => (x && typeof x === 'object' && !Array.isArray(x) && 'V' in x ? x.V : x); // Pronote emballe souvent ses valeurs : { _T, V }
+const list = (x) => { const v = val(x); return Array.isArray(v) ? v : []; };
+const str = (x) => { const v = val(x); return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; };
+const mark = (x) => { const n = parseFloat(str(x).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const readBulletin = (d) => {
+  if (!d || typeof d !== 'object' || d.message || !Object.keys(d).length) return { ok: false }; // bulletin pas encore publié
+  const texts = (x) => list(x).map((a) => str(a && a.L)).filter(Boolean);
+  const subjects = list(d.ListeServices).map((x) => {
+    const parts = list(x.ListeElements);
+    const teachers = [x, ...parts].flatMap((p) => list(p && p.ListeProfesseurs).map((t) => str(t && t.L))).filter(Boolean);
+    return {
+      name: str(val(x.Matiere) && val(x.Matiere).L) || str(x.L) || str(x.SurMatiere), teachers: [...new Set(teachers)],
+      me: mark(x.MoyenneEleve), cls: mark(x.MoyenneClasse),
+      text: [...new Set([x, ...parts].flatMap((p) => texts(p && p.ListeAppreciations)))].join(' '),
+    };
+  }).filter((x) => x.name);
+  const general = val(d.ObjetListeAppreciations) || {};
+  const overall = list(general.ListeAppreciations).map((a) => ({ n: str(a.Intitule) || 'Appréciation', v: str(a.L) })).filter((a) => a.v);
+  if (!subjects.length) console.error('Pronote : bulletin sans matière lisible, champs reçus :', Object.keys(d).join(', ')); // noms des champs seulement, aucune donnée
+  return { ok: true, overall, subjects };
+};
+
 const OPS = {
+  async gradebook(e, b) {
+    let raw;
+    try { raw = await P.gradebook(e.s, period(e, P.TabLocation.Gradebook, b.period)); }
+    catch (err) { if (err && err.name === 'PageUnavailableError') return { ok: false }; throw err; }
+    return readBulletin(raw);
+  },
   async overview(e, b) {
     const o = await P.gradesOverview(e.s, period(e, P.TabLocation.Grades, b.period));
     return { avg: gv(o.overallAverage), cls: gv(o.classAverage),
@@ -232,7 +264,7 @@ const OPS = {
 
 /* ---------- Cache par session : mêmes données redemandées = réponse immédiate ; appels identiques simultanés = un seul appel à Pronote ----------
    Pronote traite les requêtes d'une session l'une après l'autre (file d'attente de Pawnote) : chaque appel évité raccourcit d'autant les suivants. */
-const TTL = { overview: 90e3, evaluations: 90e3, timetable: 60e3, assignments: 45e3, resources: 120e3, notebook: 120e3, discussions: 20e3, news: 120e3, menus: 600e3 };
+const TTL = { gradebook: 300e3, overview: 90e3, evaluations: 90e3, timetable: 60e3, assignments: 45e3, resources: 120e3, notebook: 120e3, discussions: 20e3, news: 120e3, menus: 600e3 };
 const WRITES = { done: ['assignments'], reply: ['discussions', 'messages'] };
 const lineOf = (err) => String((err && err.stack) || '').split('\n').slice(1, 4).map((x) => x.trim().replace(/\(?(?:file:\/\/)?\/[^)]*\/(node_modules|relay)\//, '(').slice(0, 120)).join(' | ');
 async function cached(e, b, op) {

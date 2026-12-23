@@ -26,8 +26,8 @@
   const gnum = (v) => (v && v.k === 0 && v.p != null ? v.p : null);
   const gtxt = (v) => (!v ? '–' : v.k === 0 ? fmt(v.p) : KIND[v.k] || '–');
   const on20 = (v, of) => (gnum(v) == null ? null : (gnum(v) / (gnum(of) || 20)) * 20);
-  const NEED = { notes: 198, dash: 198, competences: 201, edt: 16, messages: 131, devoirs: 88, ressources: 89, infos: 8, menu: 10, viescolaire: 19 };
-  const TITLES = { home: 'Accueil', viescolaire: 'Vie scolaire', dash: 'Analyse', notes: 'Notes', competences: 'Compétences', edt: 'Emploi du temps', messages: 'Messagerie', devoirs: 'Cahier de texte', ressources: 'Cours', infos: 'Informations', menu: 'Menu de la cantine' };
+  const NEED = { notes: 198, dash: 198, competences: 201, edt: 16, messages: 131, devoirs: 88, ressources: 89, infos: 8, menu: 10, viescolaire: 19, bulletin: 13 };
+  const TITLES = { bulletin: 'Bulletin', home: 'Accueil', viescolaire: 'Vie scolaire', dash: 'Analyse', notes: 'Notes', competences: 'Compétences', edt: 'Emploi du temps', messages: 'Messagerie', devoirs: 'Cahier de texte', ressources: 'Cours', infos: 'Informations', menu: 'Menu de la cantine' };
   const S = { tab: 'home', m: 'qr', per: {}, sub: 'eval', edtView: matchMedia('(max-width:760px)').matches ? 'day' : 'week', week: 0, dayOff: 0, hwF: 'todo', rw: 0, mw: 0, mf: null, qr: null, gl: [], cl: [], stream: null, scan: null, seq: 0 };
   const U = () => PN.user;
   const has = (code) => { const t = U() && U().tabs; return !t || !t.length || t.includes(code); };
@@ -483,8 +483,52 @@ async function loadEdt() {
     wire('m', (d, reset) => { S.mw = reset ? 0 : S.mw + d; }, () => loadMenu().catch(fail));
   }
 
+  /* ---------- Bulletin : Pronote l'affiche lui-même (pas de PDF), on le reçoit déjà structuré ; l'écran est commun avec École Directe (bulletin.js) ---------- */
+  const bulCache = new Map();
+  const bulNum = (v) => (typeof v === 'number' && v >= 0 && v <= 20 ? v : null);
+  async function bulRead(p) {
+    const g = await PN.call('gradebook', { period: p.id }, 10 * 60e3);
+    if (!g.ok || !g.subjects.length) return null;
+    // moyenne générale et vie scolaire : dans d'autres pages de Pronote, facultatives
+    const same = (tab) => (has(tab) && U().periods[tab] ? U().periods[tab].list.find((x) => x.name === p.name) : null);
+    const [ov, nb] = await Promise.all([
+      same(198) ? PN.call('overview', { period: same(198).id }).catch(() => null) : null,
+      same(19) ? PN.call('notebook', { period: same(19).id }).catch(() => null) : null,
+    ]);
+    const y = U().year || {}, avg = ov && ov.avg ? gnum(ov.avg) : null;
+    return { url: null, data: {
+      titre: p.name, annee: y.start ? `${y.start.slice(0, 4)}-${y.end.slice(0, 4)}` : '',
+      matieres: g.subjects.map((s) => ({ nom: s.name, prof: s.teachers.join(', '), eleve: bulNum(s.me), classe: bulNum(s.cls), texte: s.text })),
+      moyennes: avg == null ? [] : [{ n: 'Moyenne générale', eleve: avg, classe: ov.cls ? gnum(ov.cls) : null }],
+      absences: nb ? nb.absences.length : null, retards: nb ? nb.delays.length : null, absUnit: 'absences',
+      avis: g.overall.filter((a) => a.v), pp: '', conseil: g.overall.map((a) => a.v).join(' '),
+    } };
+  }
+  window.BulHost = {
+    S: { get demo() { return PN.demo; }, get tab() { return S.tab; } },
+    $, esc, store, openTab, openShare: (...a) => window.openShare(...a),
+    modal: { open: (on) => (on ? $('#modal').classList.add('show') : closeModal()) },
+    menuLoadScript: (src) => new Promise((ok, ko) => {
+      if ([...document.scripts].some((x) => x.getAttribute('src')?.split('?')[0] === src.split('?')[0])) return ok();
+      const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => { el.remove(); ko(new Error('Chargement impossible')); }; document.head.append(el);
+    }),
+    userKey: () => (U() && has(NEED.bulletin) ? `pn:${isParent() && child() ? child().id || child().name : U().name}${PN.demo ? ':demo' : ''}` : ''),
+    firstName: () => firstName((isParent() && child() ? child() : U()).name),
+    // un bulletin par trimestre ou semestre publié, le plus récent d'abord
+    list: async () => {
+      bulCache.clear();
+      const all = (U().periods[NEED.bulletin] || { list: [] }).list, main = all.filter((x) => /trimestre|semestre/i.test(x.name)), docs = [];
+      for (const p of main.length ? main : all) {
+        try { const res = await bulRead(p); if (res) { bulCache.set(p.id, res); docs.unshift({ id: p.id, libelle: p.name }); } }
+        catch (e) { console.warn('Bulletin :', e.message); if (e.status === 403 || e.status === 404) break; }
+      }
+      return docs;
+    },
+    load: async (doc) => bulCache.get(doc.id),
+  };
+
   /* ---------- Navigation ---------- */
-  const LOADERS = { home: loadHome, viescolaire: loadVie, dash: loadDash, notes: loadNotes, competences: loadCompetences, edt: loadEdt, messages: loadMessages, devoirs: loadDevoirs, ressources: loadRessources, infos: loadInfos, menu: loadMenu };
+  const LOADERS = { home: loadHome, viescolaire: loadVie, dash: loadDash, notes: loadNotes, competences: loadCompetences, edt: loadEdt, messages: loadMessages, devoirs: loadDevoirs, ressources: loadRessources, infos: loadInfos, menu: loadMenu, bulletin: () => window.loadBul() };
   const fail = (e) => { if (e && e.code === 'expired') return; $('#view').innerHTML = ''; $('#appErr').textContent = (e && e.message) || 'Erreur inattendue.'; };
   function openTab(name) {
     if (!PN.user) return;
@@ -763,12 +807,12 @@ function wxCursor(i) {
     const u = U(); $('#who').textContent = (isParent() ? 'Parent · ' : '') + u.name; $('#school').textContent = u.school;
     const one = $('#childOne'), ch = child(); one.classList.toggle('hidden', !(isParent() && u.resources.length === 1 && ch)); one.textContent = ch ? (ch.name + (ch.cls ? ' · ' + ch.cls : '')) : '';
     const sel = $('#child'); sel.classList.toggle('hidden', u.resources.length < 2); sel.innerHTML = u.resources.map((r) => `<option value="${r.i}" ${r.i === u.res ? 'selected' : ''}>${esc(r.name)}${r.cls ? ' · ' + esc(r.cls) : ''}</option>`).join('');
-    $$('.side [data-tab]').forEach((b) => b.classList.toggle('hidden', !!NEED[b.dataset.tab] && !has(NEED[b.dataset.tab])));
+    $$('.side [data-tab]:not([data-tab=bulletin])').forEach((b) => b.classList.toggle('hidden', !!NEED[b.dataset.tab] && !has(NEED[b.dataset.tab])));
     $('#demoPill').classList.toggle('hidden', !PN.demo);
     const old = $('#demoBar'); if (old) old.remove();
     if (PN.demo) $('#app').insertAdjacentHTML('afterbegin', '<div id="demoBar" class="demobar"><span><b>Mode démonstration</b> : élève, notes et messages fictifs. Rien n\'est envoyé ni enregistré.</span><button type="button" id="demoExit">Quitter la démo</button></div>');
     S.per = {}; S.mf = null; S.ds = null; S.ov = null; S.week = 0; S.dayOff = 0; S.rw = 0; S.mw = 0;
-    show('app'); syncDp(); famSync(); openTab('home');
+    show('app'); syncDp(); famSync(); openTab('home'); window.bulSync?.();
   }
   function famSync() {
     if (!window.Fam) return;
@@ -780,7 +824,7 @@ function wxCursor(i) {
     if (h != null && h !== u.res) pick(h);
   }
   $('#child').onchange = async (e) => { try { await PN.use(+e.target.value); enter(); } catch (err) { fail(err); } };
-  async function leave(msg) { if (window.Fam) Fam.clear('pn'); await PN.logout(); show('login'); $('#loginErr').textContent = msg || ''; setNav(false); }
+  async function leave(msg) { if (window.Fam) Fam.clear('pn'); await PN.logout(); window.bulSync?.(); show('login'); $('#loginErr').textContent = msg || ''; setNav(false); }
   $('#logout').onclick = () => leave('');
   document.addEventListener('click', (e) => { if (e.target.closest('#demoExit')) leave(''); });
   PN.onExpired = () => { PN.user = null; show('login'); $('#loginErr').textContent = 'Session expirée : reconnecte-toi.'; closeModal(); };

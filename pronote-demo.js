@@ -127,11 +127,19 @@
 
   // ---------- Interface identique à celle du relais ----------
   const periods = (ids) => ({ def: curPer, list: PER.filter((p) => ids.includes(p.id)).map((p) => ({ id: p.id, name: p.name, start: p.start, end: p.end })) });
-  const USER = () => ({ name: 'Lucas MARTIN', kind: 6, resources: [{ i: 0, id: 'demo', name: 'Lucas MARTIN', cls: CLS, school: SCHOOL }], res: 0, school: SCHOOL, cls: CLS, tabs: [198, 201, 16, 88, 89, 19, 131, 10, 8], can: { discuss: true, read: true },
-    periods: { 198: periods(['T1', 'T2', 'T3']), 201: periods(['T1', 'T2', 'T3']), 19: periods(['T1', 'T2', 'T3']) }, year: { start: `${Y0}-09-01`, end: `${Y0 + 1}-06-30`, firstMonday: iso(monday(new Date(Y0, 8, 1))) } });
+  const USER = () => ({ name: 'Lucas MARTIN', kind: 6, resources: [{ i: 0, id: 'demo', name: 'Lucas MARTIN', cls: CLS, school: SCHOOL }], res: 0, school: SCHOOL, cls: CLS, tabs: [13, 198, 201, 16, 88, 89, 19, 131, 10, 8], can: { discuss: true, read: true },
+    periods: { 13: periods(['T1', 'T2', 'T3']), 198: periods(['T1', 'T2', 'T3']), 201: periods(['T1', 'T2', 'T3']), 19: periods(['T1', 'T2', 'T3']) }, year: { start: `${Y0}-09-01`, end: `${Y0 + 1}-06-30`, firstMonday: iso(monday(new Date(Y0, 8, 1))) } });
   const inRange = (d, a, b) => d >= a && d <= b;
   const OPS = {
     overview: (p) => overview(p.period),
+    gradebook: (p) => {
+      if (p.period !== 'T1') return { ok: false };
+      const s = (name, teacher, me, cls, text) => ({ name, teachers: [teacher], me, cls, text });
+      return { ok: true, overall: [{ n: 'Appréciation du conseil de classe', v: 'Très bon trimestre, félicitations.' }], subjects: [
+        s('FRANCAIS', 'Mme MARTIN', 14.5, 12.8, 'Bon trimestre. Participez davantage à l’oral.'), s('HISTOIRE-GEOGRAPHIE', 'M. PERRIN', 11.2, 11.9, 'Des efforts à poursuivre.'),
+        s('ANGLAIS LV1', 'Mme SMITH', 17, 13.4, 'Très bon travail.'), s('ESPAGNOL LV2', 'Mme MORENO', 15.5, 13, 'Élève sérieux.'),
+        s('MATHEMATIQUES', 'M. PETIT', 18.2, 11.7, 'Excellent trimestre.'), s('PHYSIQUE-CHIMIE', 'Mme ROUX', 16, 12.1, 'Très bon ensemble.'), s('ED.PHYSIQUE & SPORT.', 'M. BLANC', 16.5, 14.8, 'Bel engagement.')] };
+    },
     evaluations: (p) => clone(EVALS).filter((e) => { const q = PER.find((x) => x.id === p.period); return q && inRange(e.date, q.start, q.end); }),
     timetable: (p) => ({ week: 1, classes: lessons(monday(dateOf(p.date))) }),
     assignments: (p) => clone(ASSIGN).filter((a) => inRange(a.due, p.from, p.to)),
