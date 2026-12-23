@@ -51,11 +51,15 @@ button.bul-del{margin:0;padding:2px 8px;background:none;color:var(--mute);font-s
 .bul-prog b{display:block;height:100%;background:#f0b90b;transform-origin:left;animation:bul-fill linear both}
 .bul-top{display:flex;justify-content:flex-end;gap:8px}
 .bul-show button{margin:6px 4px 0}
+<<<<<<< HEAD
 .bul-show button.bul-rnd{display:grid;place-items:center;flex:none;width:48px;height:48px;margin:6px 0 0;padding:0;border:1px solid #252b34;border-radius:50%;background:#1a1f27;color:#e6e8ea}
 .bul-show button.bul-rnd:disabled{opacity:.35}
 .bul-show button.bul-rnd[hidden]{display:none}
 .bul-rnd svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .bul-show .bul-nav{gap:18px}
+=======
+.bul-top button,.bul-show .bul-nav button{background:#1a1f27;color:#e6e8ea;font-weight:600}
+>>>>>>> dffb7e9d8ac46baa7bdc8722d73edaf863c5248c
 .bul-slide{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;gap:12px;cursor:pointer}
 .bul-slide h2{margin:0;font-size:1.7rem;line-height:1.2}
 .bul-slide p{margin:4px 0;color:#848e9c}
