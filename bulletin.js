@@ -192,7 +192,7 @@
   const who = () => (firstName ? firstName() : (S.eleve && S.eleve.prenom) || '');
   const myName = () => store.get(lsKey('ed-bul-nom'), who()) || 'Un ami';
   const myLink = (d, reply) => location.origin + location.pathname + '#defi=' + b64([1, myName(), periodOf(d), earned(d).filter((b) => b.tier).map((b) => [b.id, b.tier]), store.get(lsKey('ed-bul-moy'), false) ? myMoy(d) : null, myUid(), reply ? 1 : 0]);
-  const qr = async (text) => { await menuLoadScript('qr-gen.js?v=1'); qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; const q = qrcode(0, 'M'); q.addData(text); q.make(); return q; };
+  const qr = async (text) => { await menuLoadScript('qr-gen.js?v=2'); qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; const q = qrcode(0, 'M'); q.addData(text); q.make(); return q; };
 
   async function invite(d, friend) {
     const link = myLink(d, !!friend), q = await qr(link);

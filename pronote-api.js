@@ -124,7 +124,7 @@
     if (sid) { try { await post('/api/pn/logout', { sid }, { timeout: 8e3 }); } catch {} }
   }
   async function startDemo() {
-    if (!window.PronoteDemo) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'pronote-demo.js?v=2'; s.onload = ok; s.onerror = () => ko(new PNError('Démonstration indisponible : réessaie dans un instant.')); document.head.appendChild(s); });
+    if (!window.PronoteDemo) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'pronote-demo.js?v=3'; s.onload = ok; s.onerror = () => ko(new PNError('Démonstration indisponible : réessaie dans un instant.')); document.head.appendChild(s); });
     PN.sid = null; PN.refresh = null; PN.keep = false; PN.memo.clear(); PN.demo = true;
     jdel(sessionStorage, SID);
     return setUser(window.PronoteDemo.user());
