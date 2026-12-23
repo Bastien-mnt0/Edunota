@@ -487,8 +487,10 @@ async function loadEdt() {
   const bulCache = new Map();
   const bulNum = (v) => (typeof v === 'number' && v >= 0 && v <= 20 ? v : null);
   async function bulRead(p) {
-    const g = await PN.call('gradebook', { period: p.id }, 10 * 60e3);
-    if (!g.ok || !g.subjects.length) return null;
+    let g = null;
+    try { g = await PN.call('gradebook', { period: p.id }, 10 * 60e3); }
+    catch (e) { console.warn('Bulletin :', e.message); }
+    if (g && !g.ok) return null; // bulletin pas encore publié
     // moyenne générale et vie scolaire : dans d'autres pages de Pronote, facultatives
     const same = (tab) => (has(tab) && U().periods[tab] ? U().periods[tab].list.find((x) => x.name === p.name) : null);
     const [ov, nb] = await Promise.all([
@@ -496,12 +498,17 @@ async function loadEdt() {
       same(19) ? PN.call('notebook', { period: same(19).id }).catch(() => null) : null,
     ]);
     const y = U().year || {}, avg = ov && ov.avg ? gnum(ov.avg) : null;
+    // page Bulletins illisible : le trimestre est reconstitué avec les moyennes de la page Notes
+    const fallback = !g || !g.subjects.length;
+    const subjects = fallback ? ((ov && ov.subjects) || []).map((s) => ({ name: s.name || '', teachers: [], me: gnum(s.me), cls: gnum(s.cls), text: '' })).filter((s) => s.name && s.me != null) : g.subjects;
+    if (fallback && subjects.length < 3) return null;
+    const overall = fallback ? [] : g.overall;
     return { url: null, data: {
       titre: p.name, annee: y.start ? `${y.start.slice(0, 4)}-${y.end.slice(0, 4)}` : '',
-      matieres: g.subjects.map((s) => ({ nom: s.name, prof: s.teachers.join(', '), eleve: bulNum(s.me), classe: bulNum(s.cls), texte: s.text })),
+      source: fallback ? 'notes' : '', matieres: subjects.map((s) => ({ nom: s.name, prof: s.teachers.join(', '), eleve: bulNum(s.me), classe: bulNum(s.cls), texte: s.text })),
       moyennes: avg == null ? [] : [{ n: 'Moyenne générale', eleve: avg, classe: ov.cls ? gnum(ov.cls) : null }],
       absences: nb ? nb.absences.length : null, retards: nb ? nb.delays.length : null, absUnit: 'absences',
-      avis: g.overall.filter((a) => a.v), pp: '', conseil: g.overall.map((a) => a.v).join(' '),
+      avis: overall.filter((a) => a.v), pp: '', conseil: overall.map((a) => a.v).join(' '),
     } };
   }
   window.BulHost = {
