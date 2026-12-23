@@ -225,16 +225,12 @@
     return data;
   }
 
-  async function read(doc) {
-    if (hostLoad) return hostLoad(doc);
-    if (S.demo) return { data: DEMO_BUL, url: null };
-    if (B.data.has(doc.id)) return B.data.get(doc.id);
-    const f = await fileBlob({ id: doc.id, type: doc.type || 'Note', name: (doc.libelle || 'bulletin') + '.pdf' });
+  async function analyse(url) {
     await menuLoadScript(PDFJS + 'pdf.min.js');
     pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
     let data = null;
     try {
-      const buf = await (await fetch(f.url)).arrayBuffer();
+      const buf = await (await fetch(url)).arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
       const items = [], rules = [];
       for (let p = 1, off = 0; p <= pdf.numPages; p++) {
@@ -245,6 +241,28 @@
       }
       data = parse(items, rules);
     } catch (e) { console.warn('Lecture du bulletin :', e.message); }
+    return data;
+  }
+
+  // Sur un serveur local uniquement : ouvrir un PDF du disque pour vérifier sa lecture (rien n'est envoyé ni enregistré).
+  const DEV = !hostList && /^(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)$/.test(location.hostname);
+  async function testPdf(file) {
+    if (!file) return;
+    const doc = { id: 'local:' + file.name + ':' + file.lastModified, libelle: file.name.replace(/\.pdf$/i, '') }, url = URL.createObjectURL(file);
+    $('#view').innerHTML = '<p class="mute">Lecture du PDF…</p>';
+    B.data.set(doc.id, { data: await analyse(url), url, pages: null }); // pas de complément par les notes : on juge le PDF seul
+    B.docs = [doc, ...B.docs.filter((x) => x.id !== doc.id)]; B.cur = 0; B.view = 'bulletin';
+    openTab('bulletin');
+  }
+
+  async function read(doc) {
+    if (B.data.has(doc.id)) return B.data.get(doc.id);
+    if (hostLoad) return hostLoad(doc);
+    if (S.demo) return { data: DEMO_BUL, url: null };
+    const f = await fileBlob({ id: doc.id, type: doc.type || 'Note', name: (doc.libelle || 'bulletin') + '.pdf' });
+    await menuLoadScript(PDFJS + 'pdf.min.js');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+    let data = await analyse(f.url);
     data = await complete(data, doc);
     const out = { data, url: f.url, pages: null };
     B.data.set(doc.id, out);
@@ -794,6 +812,7 @@
     const d = res.data, doc = B.docs[B.cur];
     const head = `${B.docs.length > 1 ? `<select id="bulDoc" aria-label="Bulletin">${B.docs.map((x, k) => `<option value="${k}"${k === B.cur ? ' selected' : ''}>${esc(x.libelle || 'Bulletin ' + (k + 1))}</option>`).join('')}</select>` : ''}
       ${res.url && d ? '<button type="button" id="bulOrig">Voir l’original</button>' : ''}
+      ${DEV ? '<label class="bul-test">Tester un PDF<input type="file" id="bulTest" accept="application/pdf" hidden></label>' : ''}
       ${res.url ? `<a class="bul-pdf" href="${res.url}" download="${esc(doc.libelle || 'bulletin')}.pdf">Télécharger le PDF officiel</a>` : ''}`;
     $('#view').innerHTML = `<div class="bul-head">${head}</div>` + (d
       ? `<p class="mute">${esc(periodOf(d))}${S.demo ? ' (bulletin fictif)' : ''}</p>${d.source === 'notes' ? `<p class="mute">Le bulletin n’a pas pu être lu : ce récap est calculé à partir de tes notes du trimestre.${res.url ? ' « Voir l’original » affiche le bulletin officiel.' : ''}</p>` : ''}<div class="subtabs">${[['bulletin', 'Bulletin'], ['prix', 'Récompenses'], ['amis', 'Entre amis']].map(([k, n]) => `<button type="button" data-bv="${k}" aria-pressed="${B.view === k}">${n}</button>`).join('')}</div>${({ bulletin: viewBulletin, prix: viewRewards, amis: viewFriends })[B.view](d)}`
@@ -812,6 +831,7 @@
       stat('bulletin-original'); showOriginal();
     };
     if ($('.bul-pdf')) $('.bul-pdf').onclick = () => stat('bulletin-pdf');
+    if ($('#bulTest')) $('#bulTest').onchange = (e) => testPdf(e.target.files[0]);
     if ($('#bulDoc')) $('#bulDoc').onchange = (e) => { B.cur = +e.target.value; openTab('bulletin'); };
     document.querySelectorAll('[data-bv]').forEach((b) => (b.onclick = () => { B.view = b.dataset.bv; stat({ bulletin: 'bulletin-detail', prix: 'bulletin-recompenses', amis: 'bulletin-amis' }[B.view]); render(res); }));
     document.querySelectorAll('.bul-del').forEach((b) => (b.onclick = () => { stat('ami-retire'); removeFriend(friends()[+b.dataset.i]); render(res); }));

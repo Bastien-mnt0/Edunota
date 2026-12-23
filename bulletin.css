@@ -103,3 +103,4 @@ button.bul-del{margin:0;padding:2px 8px;background:none;color:var(--mute);font-s
 .bul-page{display:block;width:100%;height:auto;margin-bottom:10px;border-radius:8px;background:#fff}
 .bul-head button{margin:0}
 #bulPages{margin-top:14px}
+.bul-test{display:inline-block;padding:8px 14px;border:1px dashed var(--accent);border-radius:6px;cursor:pointer;font-weight:700}
