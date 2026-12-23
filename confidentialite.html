@@ -91,7 +91,7 @@ document.documentElement.dataset.theme=t})();
 
 <h2>4. Cookies et stockage local</h2>
 <p>EDUNOTA ne dépose aucun cookie (ni publicitaire, ni de mesure d'audience).</p>
-<p><strong>Statistiques de fréquentation.</strong> EDUNOTA utilise Umami Cloud pour compter les visites, les pages et onglets ouverts, la durée des visites, les clics sur « Installer », sur les liens Instagram (avec l’emplacement du lien) et les lancements de la démo. Umami reçoit à cette fin des informations techniques (adresse IP, navigateur, type d'appareil, langue, taille d'écran, page consultée et page de provenance). Le signal « Ne pas me pister » du navigateur est respecté.</p>
+<p><strong>Statistiques de fréquentation.</strong> EDUNOTA utilise Umami Cloud pour compter les visites, les pages et onglets ouverts, la durée des visites, les clics sur « Installer », sur les liens Instagram (avec l’emplacement du lien) et les lancements de la démo, ainsi que les actions liées au bulletin (pop-up et récap animé, stories, invitations, scan de QR code, ajout ou retrait d’un ami, ouverture du PDF), sans aucune note, appréciation, récompense ni nom. Umami reçoit à cette fin des informations techniques (adresse IP, navigateur, type d'appareil, langue, taille d'écran, page consultée et page de provenance). Le signal « Ne pas me pister » du navigateur est respecté.</p>
 <p><button type="button" id="noStats">Refuser les statistiques sur cet appareil</button></p>
 <p> Il utilise en revanche le stockage de ton navigateur (<em>sessionStorage</em> et <em>localStorage</em>), qui n'est pas un cookie mais relève des mêmes règles :</p>
 <ul>
@@ -99,6 +99,7 @@ document.documentElement.dataset.theme=t})();
 <li><strong>Identifiant</strong> et <strong>clés du QCM de sécurité</strong> : <em>localStorage</em>, uniquement avec « Rester connecté ».</li>
 <li><strong>Pronote</strong> : adresse de l'établissement, identifiant, type de compte et jeton de reconnexion (<em>localStorage</em>, uniquement avec « Rester connecté »), identifiant d'appareil et, pour un compte parent, rang du dernier enfant consulté (<em>localStorage</em>, jusqu'à la déconnexion), identifiant de session du relais et compte élève choisi (<em>sessionStorage</em>).</li>
 <li><strong>Copies de données</strong> : notes des années précédentes et texte lu dans les menus de cantine.</li>
+<li><strong>Amis du bulletin</strong> : le nom que tu choisis et, pour chaque ami ajouté, son prénom, le trimestre, ses récompenses et, s’il les a partagées, ses moyennes générales (<em>localStorage</em>). Ils sont synchronisés entre tes appareils : avec École Directe, dans le fichier <em>edunota.json</em> de ton propre cloud ; avec Pronote, ils restent sur ton appareil, sauf si tu crées toi-même un lien de sauvegarde.</li>
 <li><strong>Préférences et devoirs personnels</strong> : thème, Mode Sportif, ville et modèle météo, demi-pension, filtres des devoirs, type de menu.</li>
 </ul>
 <p>Ces éléments servent uniquement à fournir le service que tu demandes (rester connecté, retrouver tes réglages et tes devoirs). Nous les considérons donc comme strictement nécessaires, et aucun bandeau de consentement n'est affiché : cette appréciation est la nôtre et non une validation de la CNIL. Tu peux vider ce stockage à tout moment depuis les paramètres de ton navigateur.</p>

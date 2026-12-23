@@ -1255,6 +1255,7 @@ const cloud = {
     cloud.paint();
   },
   paint() {
+    window.bulSocial?.status();
     const el = $('#cloudSt'); if (!el || !cloud.st) return;
     const { state, msg, at } = cloud.st, hm = at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     el.textContent = state === 'sync' ? 'Synchronisation avec le cloud École Directe…'
@@ -1326,10 +1327,11 @@ const cloud = {
         if (!dir) throw new Error('création du dossier ' + CLOUD.dir + ' impossible');
       }
       const file = cloud.find(dir, CLOUD.file, false);
-      let remote = {};
+      let remote = {}, social;
       if (file) {
         let o; try { o = JSON.parse(await cloud.read(file)); } catch { throw new Error(CLOUD.file + ' illisible (non écrasé, à vérifier dans le cloud)'); }
         if (!isObj(o) || !isObj(o.eleves)) throw new Error(CLOUD.file + ' invalide (non écrasé, à vérifier dans le cloud)');
+        social = o.social;
         for (const [id, e] of Object.entries(o.eleves)) if (/^\d{1,20}$/.test(id)) remote[id] = cleanEleve(e);
       }
       const merged = { ...remote };
@@ -1343,8 +1345,10 @@ const cloud = {
           if (canon(M[k]) !== canon(L[k])) { store.set(hwKeyFor(id, k), M[k]); changed = true; }
         }
       }
-      if (!file || canon(merged) !== canon(remote)) {
-        await cloud.write(a, dir, file, JSON.stringify({ app: CLOUD.dir, v: 1, maj: new Date().toISOString(), eleves: merged }));
+      // amis du bulletin : fusionnés par bulletin.js ; sans lui, la copie du cloud est conservée telle quelle
+      const amis = window.bulSocial ? window.bulSocial.merge(social) : social;
+      if (!file || canon(merged) !== canon(remote) || canon(amis ?? null) !== canon(social ?? null)) {
+        await cloud.write(a, dir, file, JSON.stringify({ app: CLOUD.dir, v: 1, maj: new Date().toISOString(), eleves: merged, ...(amis ? { social: amis } : {}) }));
       }
       cloud.fails = 0; cloud.last = Date.now(); cloud.set('ok');
       if (changed && S.tab === 'espaces' && !$('#modal').classList.contains('show')) wsPaint();

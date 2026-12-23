@@ -1,7 +1,9 @@
 // ---------- Onglet Bulletin : le PDF officiel (Documents > Notes) retranscrit, avec les récompenses du trimestre ----------
 // Route : POST /v3/elevesDocuments.awp?archive=&verbe=get → data.notes = [{ id, libelle, date, type }]. Tout le PDF est lu dans le navigateur.
 // Pronote fournit window.BulHost (ses propres outils et la lecture du bulletin) ; sur École Directe, on prend ceux d'app.js.
-(({ S, $, esc, store, modal, openTab, openShare, menuLoadScript, isParent, api, fileBlob, list: hostList, load: hostLoad, userKey, firstName }) => {
+(({ S, $, esc, store, modal, openTab, openShare, menuLoadScript, isParent, api, fileBlob, list: hostList, load: hostLoad, userKey, firstName, sync, syncText, account }) => {
+  // Statistiques Umami, comme dans analytics.js : noms d'actions fixes uniquement, jamais de note, de nom ni d'autre donnée scolaire
+  const stat = (name) => { try { if (window.umami) window.umami.track(name); } catch {} };
   const B = { key: null, docs: [], cur: 0, view: 'bulletin', data: new Map() };
   const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
   const lsKey = (k) => k + (S.demo ? ':demo' : '');
@@ -17,6 +19,8 @@
     Object.assign(B, { key, docs: [], cur: 0, view: 'bulletin' }); B.data.clear();
     tabBtn().classList.add('hidden');
     if (!key) return;
+    migrate();
+    changed();
     try {
       let docs;
       if (hostList) docs = await hostList();
@@ -181,17 +185,78 @@
       return { uid: typeof uid === 'string' ? uid.slice(0, 16) : '', reply: reply === 1, nom: nom.slice(0, 20) || 'Ami', periode: periode.slice(0, 40), tiers, moy: Array.isArray(moy) ? [ok(moy[0]), ok(moy[1])] : null };
     } catch { return null; }
   }
-  const friends = () => store.get(lsKey('ed-bul-amis'), []);
-  const addFriend = (f) => store.set(lsKey('ed-bul-amis'), [f, ...friends().filter((x) => x.periode !== f.periode || (x.uid && f.uid ? x.uid !== f.uid : x.nom !== f.nom))].slice(0, 30));
+  // Les amis, le nom et l'identifiant appartiennent au compte connecté (ils sont synchronisés avec lui).
+  const acct = () => (account ? account() : S.eleve ? String(S.eleve.id) + (S.demo ? ':demo' : '') : '');
+  const mine = (k) => k + ':' + acct();
+  const friends = () => store.get(mine('ed-bul-amis'), []);
+  const keyOf = (f) => (f.uid || f.nom) + '|' + f.periode;
+  const tombs = () => store.get(mine('ed-bul-del'), {});
+  const changed = () => { if (sync && !S.demo) sync(); };
+  const addFriend = (f) => {
+    const del = tombs(); delete del[keyOf(f)]; store.set(mine('ed-bul-del'), del);
+    store.set(mine('ed-bul-amis'), [{ ...f, reply: false, t: Date.now() }, ...friends().filter((x) => keyOf(x) !== keyOf(f))].slice(0, 30));
+    changed();
+  };
+  const removeFriend = (f) => {
+    store.set(mine('ed-bul-del'), { ...tombs(), [keyOf(f)]: Date.now() });
+    store.set(mine('ed-bul-amis'), friends().filter((x) => keyOf(x) !== keyOf(f)));
+    changed();
+  };
+  const profile = (k, v) => { store.set(mine(k), v); store.set(mine('ed-bul-maj'), Date.now()); changed(); };
+
+  // Ancien stockage commun à l'appareil : rattaché une fois au premier compte qui se connecte.
+  function migrate() {
+    if (S.demo || !acct()) return;
+    for (const k of ['ed-bul-amis', 'ed-bul-uid', 'ed-bul-nom', 'ed-bul-moy']) {
+      const old = store.get(k, null);
+      if (old == null) continue;
+      if (store.get(mine(k), null) == null) store.set(mine(k), old);
+      store.set(k, null);
+    }
+  }
+
+  // ----- Synchronisation : fusion de la copie distante et de l'appareil (le changement le plus récent gagne ; un retrait est mémorisé) -----
+  function merge(remote) {
+    if (!acct() || S.demo) return remote;
+    migrate();
+    const r = remote && typeof remote === 'object' ? remote : {}, time = (t) => (Number.isFinite(t) && t > 0 && t <= Date.now() + 864e5 ? t : 0);
+    const theirs = (Array.isArray(r.amis) ? r.amis : []).slice(0, 60).map((f) => {
+      if (!f || typeof f.tiers !== 'object') return null; // même vérification qu'une invitation
+      const ok = decode(b64([1, f.nom, f.periode, Object.entries(f.tiers || {}), f.moy, f.uid, 0]));
+      return ok && { ...ok, t: time(f.t) };
+    }).filter(Boolean);
+    const del = {}, limit = Date.now() - 180 * 864e5;
+    for (const [k, t] of [...Object.entries(r.del && typeof r.del === 'object' ? r.del : {}), ...Object.entries(tombs())]) if (k.length < 80 && time(t) > limit) del[k] = Math.max(del[k] || 0, t);
+    const byKey = new Map();
+    for (const f of [...theirs, ...friends()]) { const k = keyOf(f), had = byKey.get(k); if (!had || (f.t || 0) > (had.t || 0)) byKey.set(k, f); }
+    const amis = [...byKey.values()].filter((f) => !(del[keyOf(f)] >= (f.t || 0))).sort((a, b) => (b.t || 0) - (a.t || 0) || keyOf(a).localeCompare(keyOf(b))).slice(0, 30);
+    const them = r.moi && typeof r.moi === 'object' ? r.moi : {}, mineT = store.get(mine('ed-bul-maj'), 0);
+    // l'identifiant déjà enregistré en ligne l'emporte, pour que tous tes appareils soient la même personne chez tes amis
+    if (/^[0-9a-f]{12}$/.test(them.uid)) store.set(mine('ed-bul-uid'), them.uid);
+    if (time(them.t) > mineT) {
+      if (typeof them.nom === 'string' && them.nom) store.set(mine('ed-bul-nom'), them.nom.slice(0, 20));
+      store.set(mine('ed-bul-moy'), them.moy === true);
+      store.set(mine('ed-bul-maj'), them.t);
+    }
+    const before = JSON.stringify(friends().map((f) => [keyOf(f), f.t]));
+    store.set(mine('ed-bul-amis'), amis); store.set(mine('ed-bul-del'), del);
+    if (before !== JSON.stringify(amis.map((f) => [keyOf(f), f.t]))) setTimeout(repaint, 0);
+    const uid = store.get(mine('ed-bul-uid'), '');
+    if (!amis.length && !Object.keys(del).length && !uid && !remote) return remote; // rien à enregistrer
+    return { amis, del, moi: { uid, nom: store.get(mine('ed-bul-nom'), ''), moy: store.get(mine('ed-bul-moy'), false), t: store.get(mine('ed-bul-maj'), 0) } };
+  }
+  let shown = null;
+  const repaint = () => { if (shown && S.tab === 'bulletin' && B.view === 'amis' && $('#bulCode') && !$('#bulCode').value) render(shown); };
+  window.bulSocial = { merge, status: () => { if ($('#bulSyncText')) $('#bulSyncText').textContent = syncText(); } };
   const periodOf = (d) => `${d.titre} ${d.annee}`.trim();
   const score = (t) => Object.values(t).reduce((a, b) => a + b, 0);
   const myMoy = (d) => [['Tronc commun', 'Moyenne générale'], ['Spécialités']].map((names) => d.moyennes.find((m) => names.includes(m.n))?.eleve ?? null);
 
   // ----- Invitations : lien, QR code, réponse -----
-  const myUid = () => { let u = store.get(lsKey('ed-bul-uid'), ''); if (!u) { u = Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => x.toString(16).padStart(2, '0')).join(''); store.set(lsKey('ed-bul-uid'), u); } return u; };
+  const myUid = () => { let u = store.get(mine('ed-bul-uid'), ''); if (!u) { u = Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => x.toString(16).padStart(2, '0')).join(''); store.set(mine('ed-bul-uid'), u); changed(); } return u; };
   const who = () => (firstName ? firstName() : (S.eleve && S.eleve.prenom) || '');
-  const myName = () => store.get(lsKey('ed-bul-nom'), who()) || 'Un ami';
-  const myLink = (d, reply) => location.origin + location.pathname + '#defi=' + b64([1, myName(), periodOf(d), earned(d).filter((b) => b.tier).map((b) => [b.id, b.tier]), store.get(lsKey('ed-bul-moy'), false) ? myMoy(d) : null, myUid(), reply ? 1 : 0]);
+  const myName = () => store.get(mine('ed-bul-nom'), who()) || 'Un ami';
+  const myLink = (d, reply) => location.origin + location.pathname + '#defi=' + b64([1, myName(), periodOf(d), earned(d).filter((b) => b.tier).map((b) => [b.id, b.tier]), store.get(mine('ed-bul-moy'), false) ? myMoy(d) : null, myUid(), reply ? 1 : 0]);
   const qr = async (text) => { await menuLoadScript('qr-gen.js?v=2'); qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; const q = qrcode(0, 'M'); q.addData(text); q.make(); return q; };
 
   async function invite(d, friend) {
@@ -200,16 +265,70 @@
     $('#mbody').innerHTML = `<p>${friend ? `Pour que <b>${esc(friend.nom)}</b> t’ait aussi, fais-lui scanner ce code ou envoie-lui ta réponse.` : 'Fais scanner ce code à un ami, ou envoie-lui le lien.'}</p>
       <img class="bul-qr" alt="QR code de ton invitation" src="${q.createDataURL(6, 24)}">
       <button type="button" id="bulSend">${friend ? 'Envoyer ma réponse' : 'Envoyer le lien'}</button>`;
-    $('#bulSend').onclick = () => openShare(link, friend ? `${myName()} a accepté ton défi ! Ouvre ce lien pour l’ajouter :` : `${myName()} te défie ! Compare tes récompenses sur EDUNOTA :`, friend ? 'Envoyer ma réponse' : 'Inviter un ami');
+    stat(friend ? 'invitation-reponse-affichee' : 'invitation-affichee');
+    $('#bulSend').onclick = () => stat('invitation-envoyee') || openShare(link, friend ? `${myName()} a accepté ton défi ! Ouvre ce lien pour l’ajouter :` : `${myName()} te défie ! Compare tes récompenses sur EDUNOTA :`, friend ? 'Envoyer ma réponse' : 'Inviter un ami');
     modal.open(true);
+  }
+
+  // ----- Sauvegarde des amis (autre appareil, navigateur effacé) : tout tient dans un lien, rien n'est stocké sur un serveur -----
+  const squeeze = async (bytes, Stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new Stream('deflate-raw'))).arrayBuffer());
+  async function backupLink() {
+    const data = [myUid(), store.get(mine('ed-bul-nom'), who()), store.get(mine('ed-bul-moy'), false) ? 1 : 0, friends().map((f) => [f.uid, f.nom, f.periode, Object.entries(f.tiers), f.moy])];
+    const z = await squeeze(new TextEncoder().encode(JSON.stringify(data)), CompressionStream);
+    return location.origin + location.pathname + '#amis=' + btoa(String.fromCharCode(...z)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  async function readBackup(text) {
+    try {
+      const raw = String(text).trim().split('#amis=').pop().split(/\s/)[0];
+      if (raw.length > 20000) return null;
+      const bytes = Uint8Array.from(atob(raw.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+      const [uid, nom, moy, list] = JSON.parse(new TextDecoder().decode(await squeeze(bytes, DecompressionStream)));
+      // chaque ami repasse par la même vérification qu'une invitation
+      const all = list.slice(0, 30).map((f) => decode(b64([1, f[1], f[2], f[3], f[4], f[0], 0]))).filter(Boolean);
+      return { uid: /^[0-9a-f]{12}$/.test(uid) ? uid : '', nom: typeof nom === 'string' ? nom.slice(0, 20) : '', moy: moy === 1, friends: all };
+    } catch { return null; }
+  }
+
+  async function backup() {
+    const link = await backupLink();
+    let code = '';
+    try { code = `<img class="bul-qr" alt="QR code de sauvegarde" src="${(await qr(link)).createDataURL(5, 20)}">`; } catch { /* trop d'amis pour un QR code : le lien suffit */ }
+    $('#mtitle').textContent = 'Sauvegarder mes amis';
+    $('#mbody').innerHTML = `<p>Sur ton autre appareil, ${code ? 'scanne ce code depuis Bulletin, puis Entre amis, ou ' : ''}ouvre ce lien. Garde-le pour toi : il contient ta liste d’amis.</p>${code}
+      <input id="bulBack" readonly aria-label="Lien de sauvegarde" value="${esc(link)}"><button type="button" id="bulCopy">Copier le lien</button>`;
+    $('#bulCopy').onclick = async () => {
+      try { await navigator.clipboard.writeText(link); $('#bulCopy').textContent = 'Lien copié'; }
+      catch { $('#bulBack').select(); $('#bulCopy').textContent = 'Sélectionné : copie-le'; }
+      stat('amis-sauvegarde-copiee');
+    };
+    stat('amis-sauvegarde-affichee');
+    modal.open(true);
+  }
+
+  async function restore(text, res) {
+    const data = await readBackup(text);
+    if (!data) return 'Sauvegarde non reconnue : copie le lien en entier.';
+    $('#mtitle').textContent = 'Restaurer mes amis';
+    $('#mbody').innerHTML = `<p>Ajouter <b>${data.friends.length} ami${data.friends.length > 1 ? 's' : ''}</b> sur cet appareil ? Accepte seulement si cette sauvegarde vient de toi.</p><button type="button" id="bulRestore">Restaurer</button>`;
+    $('#bulRestore').onclick = () => {
+      [...data.friends].reverse().forEach(addFriend); // ajout sans rien effacer de ce qui est déjà là
+      if (data.uid) store.set(mine('ed-bul-uid'), data.uid); // même identité : tes amis ne te voient pas en double
+      if (data.nom) profile('ed-bul-nom', data.nom);
+      profile('ed-bul-moy', data.moy);
+      modal.open(false); B.view = 'amis'; stat('amis-restaures');
+      if (S.tab === 'bulletin') render(res);
+    };
+    modal.open(true);
+    return '';
   }
 
   // Un lien reçu (ouvert, collé ou scanné) : ajout, puis proposition de réponse pour que l'amitié soit réciproque.
   async function receive(text, res) {
+    if (String(text).includes('#amis=')) return restore(text, res);
     const f = decode(text);
     if (!f) return 'Lien non reconnu : utilise le lien ou le QR code d’un ami.';
     if (f.uid && f.uid === myUid()) return 'C’est ta propre invitation.';
-    addFriend(f); B.view = 'amis';
+    addFriend(f); B.view = 'amis'; stat('ami-ajoute');
     if (S.tab === 'bulletin') render(res);
     if (!f.reply) await invite(res.data, f);
     else { $('#mtitle').textContent = 'Vous êtes amis'; $('#mbody').innerHTML = `<p><b>${esc(f.nom)}</b> t’a répondu : vous vous voyez maintenant tous les deux.</p>`; modal.open(true); }
@@ -217,6 +336,7 @@
   }
 
   async function scan(res) {
+    stat('qr-scan-lance');
     let stream;
     try {
       await menuLoadScript('pronote-jsqr.js');
@@ -233,7 +353,7 @@
       if (v.videoWidth) {
         cv.width = v.videoWidth; cv.height = v.videoHeight; ctx.drawImage(v, 0, 0);
         const hit = jsQR(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
-        if (hit && decode(hit.data)) { stop(); modal.open(false); receive(hit.data, res); return; }
+        if (hit && (hit.data.includes('#amis=') || decode(hit.data))) { stop(); stat('qr-scan-reussi'); modal.open(false); receive(hit.data, res); return; }
       }
       setTimeout(tick, 200);
     };
@@ -316,6 +436,7 @@
   }
 
   async function wrapped(d) {
+    stat('story-ouverte');
     let files = [], urls = [], k = 0, run = 0;
     const box = document.createElement('dialog');
     box.className = 'bul-story';
@@ -333,8 +454,9 @@
     };
     const send = async (list) => {
       const msg = box.querySelector('[role=status]');
-      if (navigator.canShare?.({ files: list })) { try { await navigator.share({ files: list }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+      if (navigator.canShare?.({ files: list })) { try { await navigator.share({ files: list }); stat('story-partagee'); return; } catch (e) { if (e.name === 'AbortError') return; } }
       for (const f of list) { const a = document.createElement('a'); a.href = urls[files.indexOf(f)]; a.download = f.name; box.append(a); a.click(); a.remove(); }
+      stat('story-enregistree');
       msg.textContent = 'Image enregistrée : ajoute-la à ta story depuis ta galerie.';
     };
     box.addEventListener('change', build);
@@ -388,7 +510,8 @@
     box.innerHTML = `<div class="bul-prog"></div><div class="bul-top">${round('pause', 'pause', 'Pause')}${round('close', 'close', 'Fermer')}</div>
       <div class="bul-slide" aria-live="polite"></div><div class="bul-nav">${round('prev', 'prev', 'Précédent')}${round('next', 'next', 'Suivant')}${round('skip', 'skip', 'Passer l’animation')}</div>`;
     document.body.append(box);
-    let k = 0;
+    let k = 0, finished = false;
+    stat('recap-anime-lance');
     const pauseLook = (on) => { const b = box.querySelector('[data-s=pause]'), l = on ? 'Reprendre' : 'Pause'; b.innerHTML = ico(on ? 'play' : 'pause'); b.title = l; b.setAttribute('aria-label', l); };
     const el = (c) => box.querySelector(c);
     const go = (n, skip) => {
@@ -396,6 +519,7 @@
       box.classList.toggle('still', !!fixed);
       k = Math.max(0, Math.min(slides.length - 1, n));
       const [dur, html] = slides[k];
+      if (k === slides.length - 1 && !finished) { finished = true; stat('recap-anime-termine'); }
       box.classList.remove('paused'); pauseLook(false);
       el('[data-s=pause]').hidden = fixed || !dur;
       el('[data-s=skip]').disabled = !!fixed;
@@ -422,7 +546,7 @@
       const a = e.target.closest('[data-s]')?.dataset.s || (e.target.closest('.bul-slide') ? 'next' : '');
       if (a === 'next') { if (k < slides.length - 1) go(k + 1); }
       if (a === 'prev') go(k - 1);
-      if (a === 'skip') go(k, true);
+      if (a === 'skip') { stat('recap-anime-passer'); go(k, true); }
       if (a === 'pause') pauseLook(box.classList.toggle('paused'));
       if (a === 'close' || a === 'story' || a === 'friends') box.close();
       if (a === 'story') wrapped(d);
@@ -445,7 +569,8 @@
       <button type="button" class="bul-go" data-a="see">Découvrir mon récap</button>
       <button type="button" class="bul-later" data-a="close">Plus tard</button>`;
     document.body.append(box);
-    box.addEventListener('click', (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) box.close(); if (a === 'see') show(d); });
+    stat('recap-popup-affichee');
+    box.addEventListener('click', (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) { stat(a === 'see' ? 'recap-popup-ouverte' : 'recap-popup-fermee'); box.close(); } if (a === 'see') show(d); });
     box.addEventListener('close', () => box.remove());
     box.showModal();
   }
@@ -494,8 +619,8 @@
     const me = { nom: 'Toi', periode: periodOf(d), tiers: Object.fromEntries(earned(d).filter((b) => b.tier).map((b) => [b.id, b.tier])), moy: myMoy(d), me: true };
     const list = friends(), rank = [me, ...list].sort((a, b) => score(b.tiers) - score(a.tiers));
     return `<div class="card"><h3 class="bul-h">Partager mon trimestre</h3>
-        <label for="bulName">Nom affiché chez tes amis</label><input id="bulName" maxlength="20" value="${esc(store.get(lsKey('ed-bul-nom'), who()))}">
-        <label class="keep"><input type="checkbox" id="bulAvg"${store.get(lsKey('ed-bul-moy'), false) ? ' checked' : ''}> Ajouter mes moyennes générales</label>
+        <label for="bulName">Nom affiché chez tes amis</label><input id="bulName" maxlength="20" value="${esc(store.get(mine('ed-bul-nom'), who()))}">
+        <label class="keep"><input type="checkbox" id="bulAvg"${store.get(mine('ed-bul-moy'), false) ? ' checked' : ''}> Ajouter mes moyennes générales</label>
         <p class="mute">Le lien contient ce nom, le trimestre et tes récompenses. Jamais les appréciations ni les notes par matière.</p>
         <button type="button" id="bulShare">Inviter avec un lien ou un QR code</button> <button type="button" id="bulScan">Scanner un QR code</button></div>
       <div class="card"><h3 class="bul-h">Classement</h3>
@@ -504,23 +629,28 @@
           ${f.moy && f.moy.some((x) => x != null) ? `<small class="mute">Moyenne ${fr(f.moy[0])}${f.moy[1] != null ? `, spécialités ${fr(f.moy[1])}` : ''}</small>` : ''}</div>
           <b class="num">${score(f.tiers)} pts</b>${f.me ? '<span></span>' : `<button type="button" class="bul-del" data-i="${list.indexOf(f)}" aria-label="Retirer ${esc(f.nom)}">×</button>`}</div>`).join('')}
         ${list.length ? '' : '<p class="mute">Colle ci-dessous le message d’un ami pour vous comparer.</p>'}
-        <label for="bulCode">Lien ou message reçu d’un ami</label><input id="bulCode" autocomplete="off"><button type="button" id="bulAdd">Ajouter cet ami</button><p class="mute" id="bulMsg" role="status"></p></div>`;
+        <label for="bulCode">Lien ou message reçu d’un ami</label><input id="bulCode" autocomplete="off"><button type="button" id="bulAdd">Ajouter</button><p class="mute" id="bulMsg" role="status"></p></div>
+      <div class="card"><h3 class="bul-h">${syncText ? 'Synchronisation de mes amis' : 'Mes amis sur un autre appareil'}</h3><p class="mute" id="bulSyncText" role="status">${esc(!syncText ? 'Crée un lien à ouvrir sur ton autre appareil. Pour restaurer, tu peux aussi le coller ci-dessus.' : S.demo ? 'En démonstration, rien n’est synchronisé.' : syncText())}</p>
+        <button type="button" id="bulSave">Créer un lien de sauvegarde</button></div>`;
   }
 
   function render(res) {
+    shown = res;
     const d = res.data, doc = B.docs[B.cur];
     const head = `${B.docs.length > 1 ? `<select id="bulDoc" aria-label="Bulletin">${B.docs.map((x, k) => `<option value="${k}"${k === B.cur ? ' selected' : ''}>${esc(x.libelle || 'Bulletin ' + (k + 1))}</option>`).join('')}</select>` : ''}
       ${res.url ? `<a class="bul-pdf" href="${res.url}" download="${esc(doc.libelle || 'bulletin')}.pdf">Télécharger le PDF officiel</a>` : ''}`;
     $('#view').innerHTML = `<div class="bul-head">${head}</div>` + (d
       ? `<p class="mute">${esc(periodOf(d))}${S.demo ? ' (bulletin fictif)' : ''}</p><div class="subtabs">${[['bulletin', 'Bulletin'], ['prix', 'Récompenses'], ['amis', 'Entre amis']].map(([k, n]) => `<button type="button" data-bv="${k}" aria-pressed="${B.view === k}">${n}</button>`).join('')}</div>${({ bulletin: viewBulletin, prix: viewRewards, amis: viewFriends })[B.view](d)}`
       : '<div class="card"><p>La mise en page de ce document n’est pas reconnue. Ouvre le PDF officiel pour le consulter.</p></div>');
+    if ($('.bul-pdf')) $('.bul-pdf').onclick = () => stat('bulletin-pdf');
     if ($('#bulDoc')) $('#bulDoc').onchange = (e) => { B.cur = +e.target.value; openTab('bulletin'); };
-    document.querySelectorAll('[data-bv]').forEach((b) => (b.onclick = () => { B.view = b.dataset.bv; render(res); }));
-    document.querySelectorAll('.bul-del').forEach((b) => (b.onclick = () => { const l = friends(); l.splice(+b.dataset.i, 1); store.set(lsKey('ed-bul-amis'), l); render(res); }));
+    document.querySelectorAll('[data-bv]').forEach((b) => (b.onclick = () => { B.view = b.dataset.bv; stat({ bulletin: 'bulletin-detail', prix: 'bulletin-recompenses', amis: 'bulletin-amis' }[B.view]); render(res); }));
+    document.querySelectorAll('.bul-del').forEach((b) => (b.onclick = () => { stat('ami-retire'); removeFriend(friends()[+b.dataset.i]); render(res); }));
     if ($('#bulShare')) {
-      $('#bulName').onchange = (e) => store.set(lsKey('ed-bul-nom'), e.target.value.trim().slice(0, 20));
-      $('#bulAvg').onchange = (e) => store.set(lsKey('ed-bul-moy'), e.target.checked);
+      $('#bulName').onchange = (e) => profile('ed-bul-nom', e.target.value.trim().slice(0, 20));
+      $('#bulAvg').onchange = (e) => profile('ed-bul-moy', e.target.checked);
       $('#bulShare').onclick = () => invite(d);
+      $('#bulSave').onclick = () => backup();
       $('#bulScan').onclick = () => scan(res);
       $('#bulAdd').onclick = async () => { const err = await receive($('#bulCode').value, res); if (err) $('#bulMsg').textContent = err; };
     }
@@ -548,7 +678,7 @@
       await receive(waiting, res);
     } catch (e) { console.warn('Invitation :', e.message); }
   }, 0);
-  const catchLink = () => { if (location.hash.startsWith('#defi=')) { store.set('ed-bul-attente', location.hash.slice(0, 900)); history.replaceState(null, '', location.pathname + location.search); openWaiting(); } };
+  const catchLink = () => { if (/^#(defi|amis)=/.test(location.hash)) { store.set('ed-bul-attente', location.hash.slice(0, 20100)); history.replaceState(null, '', location.pathname + location.search); openWaiting(); } };
   addEventListener('hashchange', catchLink); catchLink();
 
   const M = (nom, prof, eleve, classe, texte) => ({ nom, prof, eleve, classe, texte });
@@ -560,4 +690,7 @@
   };
   window.bulParse = parse;
   if (!$('#app').classList.contains('hidden')) window.bulSync();
-})(window.BulHost || { S, $, esc, store, modal, openTab, openShare, menuLoadScript, isParent, api, fileBlob });
+})(window.BulHost || { S, $, esc, store, modal, openTab, openShare, menuLoadScript, isParent, api, fileBlob,
+  sync: () => cloud.push(800), // amis enregistrés dans edunota.json, sur le cloud personnel de l'élève (voir app.js)
+  syncText: () => (cloud.st && cloud.st.state === 'err' ? `Cloud École Directe indisponible : tes amis restent sur cet appareil.` : 'Automatique, avec le fichier edunota.json de ton cloud École Directe (dossier EDUNOTA).'),
+});

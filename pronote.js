@@ -505,6 +505,7 @@ async function loadEdt() {
     } };
   }
   window.BulHost = {
+    account: () => (U() ? `pn:${isParent() && child() ? child().id || child().name : U().name}${PN.demo ? ':demo' : ''}` : ''),
     S: { get demo() { return PN.demo; }, get tab() { return S.tab; } },
     $, esc, store, openTab, openShare: (...a) => window.openShare(...a),
     modal: { open: (on) => (on ? $('#modal').classList.add('show') : closeModal()) },

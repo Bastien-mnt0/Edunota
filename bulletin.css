@@ -31,7 +31,7 @@
 .bul-mini{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
 .bul-mini .bul-medal{width:28px;height:30px}
 button.bul-del{margin:0;padding:2px 8px;background:none;color:var(--mute);font-size:1.2rem}
-#bulName,#bulCode{width:100%;box-sizing:border-box}
+#bulName,#bulCode,#bulBack{width:100%;box-sizing:border-box}
 .bul-qr{display:block;width:min(100%,300px);margin:12px auto;border-radius:8px;image-rendering:pixelated}
 .bul-cam{width:100%;border-radius:8px;background:#000}
 .bul-story{box-sizing:border-box;width:min(100vw,420px);max-height:100dvh;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);text-align:center}
