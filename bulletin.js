@@ -1,11 +1,7 @@
 // ---------- Onglet Bulletin : le PDF officiel (Documents > Notes) retranscrit, avec les récompenses du trimestre ----------
 // Route : POST /v3/elevesDocuments.awp?archive=&verbe=get → data.notes = [{ id, libelle, date, type }]. Tout le PDF est lu dans le navigateur.
-<<<<<<< HEAD
 // Pronote fournit window.BulHost (ses propres outils et la lecture du bulletin) ; sur École Directe, on prend ceux d'app.js.
 (({ S, $, esc, store, modal, openTab, openShare, menuLoadScript, isParent, api, fileBlob, list: hostList, load: hostLoad, userKey, firstName }) => {
-=======
-(() => {
->>>>>>> dffb7e9d8ac46baa7bdc8722d73edaf863c5248c
   const B = { key: null, docs: [], cur: 0, view: 'bulletin', data: new Map() };
   const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
   const lsKey = (k) => k + (S.demo ? ':demo' : '');
@@ -16,23 +12,15 @@
 
   // ----- Liste des bulletins : l'onglet n'apparaît que s'il y en a au moins un -----
   window.bulSync = async () => {
-<<<<<<< HEAD
     const key = userKey ? userKey() : S.eleve && !isParent() ? String(S.eleve.id) + (S.demo ? ':demo' : '') : '';
-=======
-    const key = S.eleve && !isParent() ? String(S.eleve.id) + (S.demo ? ':demo' : '') : '';
->>>>>>> dffb7e9d8ac46baa7bdc8722d73edaf863c5248c
     if (key === B.key) return;
     Object.assign(B, { key, docs: [], cur: 0, view: 'bulletin' }); B.data.clear();
     tabBtn().classList.add('hidden');
     if (!key) return;
     try {
       let docs;
-<<<<<<< HEAD
       if (hostList) docs = await hostList();
       else if (S.demo) docs = [{ id: 'demo', libelle: '1er Trimestre (exemple)' }];
-=======
-      if (S.demo) docs = [{ id: 'demo', libelle: '1er Trimestre (exemple)' }];
->>>>>>> dffb7e9d8ac46baa7bdc8722d73edaf863c5248c
       else {
         const r = await api('/v3/elevesDocuments.awp?archive=&verbe=get', {});
         if (r.code !== 200) throw new Error(r.message || 'code ' + r.code);
@@ -97,10 +85,7 @@
   }
 
   async function read(doc) {
-<<<<<<< HEAD
     if (hostLoad) return hostLoad(doc);
-=======
->>>>>>> dffb7e9d8ac46baa7bdc8722d73edaf863c5248c
     if (S.demo) return { data: DEMO_BUL, url: null };
     if (B.data.has(doc.id)) return B.data.get(doc.id);
     const f = await fileBlob({ id: doc.id, type: doc.type || 'Note', name: (doc.libelle || 'bulletin') + '.pdf' });
@@ -200,20 +185,12 @@
   const addFriend = (f) => store.set(lsKey('ed-bul-amis'), [f, ...friends().filter((x) => x.periode !== f.periode || (x.uid && f.uid ? x.uid !== f.uid : x.nom !== f.nom))].slice(0, 30));
   const periodOf = (d) => `${d.titre} ${d.annee}`.trim();
   const score = (t) => Object.values(t).reduce((a, b) => a + b, 0);
-<<<<<<< HEAD
   const myMoy = (d) => [['Tronc commun', 'Moyenne générale'], ['Spécialités']].map((names) => d.moyennes.find((m) => names.includes(m.n))?.eleve ?? null);
 
   // ----- Invitations : lien, QR code, réponse -----
   const myUid = () => { let u = store.get(lsKey('ed-bul-uid'), ''); if (!u) { u = Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => x.toString(16).padStart(2, '0')).join(''); store.set(lsKey('ed-bul-uid'), u); } return u; };
   const who = () => (firstName ? firstName() : (S.eleve && S.eleve.prenom) || '');
   const myName = () => store.get(lsKey('ed-bul-nom'), who()) || 'Un ami';
-=======
-  const myMoy = (d) => ['Tronc commun', 'Spécialités'].map((n) => d.moyennes.find((m) => m.n === n)?.eleve ?? null);
-
-  // ----- Invitations : lien, QR code, réponse -----
-  const myUid = () => { let u = store.get(lsKey('ed-bul-uid'), ''); if (!u) { u = Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => x.toString(16).padStart(2, '0')).join(''); store.set(lsKey('ed-bul-uid'), u); } return u; };
-  const myName = () => store.get(lsKey('ed-bul-nom'), S.eleve.prenom || '') || 'Un ami';
->>>>>>> dffb7e9d8ac46baa7bdc8722d73edaf863c5248c
   const myLink = (d, reply) => location.origin + location.pathname + '#defi=' + b64([1, myName(), periodOf(d), earned(d).filter((b) => b.tier).map((b) => [b.id, b.tier]), store.get(lsKey('ed-bul-moy'), false) ? myMoy(d) : null, myUid(), reply ? 1 : 0]);
   const qr = async (text) => { await menuLoadScript('qr-gen.js?v=1'); qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; const q = qrcode(0, 'M'); q.addData(text); q.make(); return q; };
 
@@ -374,7 +351,6 @@
     await build();
   }
 
-<<<<<<< HEAD
   const UI = {
     prev: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', skip: 'M5 5l8 7-8 7zM18 5v14',
     pause: 'M9 5v14M15 5v14', play: 'M8 5l11 7-11 7z', close: 'M6 6l12 12M18 6L6 18',
@@ -382,8 +358,6 @@
   const ico = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${UI[n]}"/></svg>`;
   const round = (act, icon, label) => `<button type="button" class="bul-rnd" data-s="${act}" aria-label="${label}" title="${label}">${ico(icon)}</button>`;
 
-=======
->>>>>>> dffb7e9d8ac46baa7bdc8722d73edaf863c5248c
   // ----- Récap animé : les stats puis les récompenses arrivent au fur et à mesure -----
   function show(d) {
     const g = [...graded(d)].sort((a, b) => b.eleve - a.eleve), vs = vsClass(d), above = vs.filter((m) => m.eleve > m.classe).length;
@@ -399,11 +373,7 @@
     if (g.length) slides.push([3 + g.length * .35, at(0, '<h2>Matière par matière</h2>') + g.map((m, i) => at(.4 + i * .3, `<span>${esc(title(m.nom))}</span><b>${fr(m.eleve)}</b><i style="--w:${m.eleve * 5}%"></i>`, 'row')).join('')]);
     if (vs.length) slides.push([6, at(0, '<h2>Face à la classe</h2>') + at(.5, `<span class="big green">${count(above, 0)}<small>/${vs.length}</small></span><p>matières au-dessus de la moyenne</p>`)
       + (lead && lead.eleve > lead.classe ? at(1.8, `<p>Ta plus belle échappée</p><h2>${esc(title(lead.nom))}</h2><span class="mid green">+${fr(Math.round((lead.eleve - lead.classe) * 10) / 10)} points</span>`) : '')]);
-<<<<<<< HEAD
     if (d.absences != null && d.retards != null) slides.push([5, at(0, '<h2>Ta présence</h2>') + at(.5, `<span class="big">${count(d.absences, 0)}</span><p>${d.absUnit || 'demi-journées d’absence'}</p>`) + at(1.4, `<span class="big">${count(d.retards, 0)}</span><p>retards</p>`)]);
-=======
-    if (d.absences != null && d.retards != null) slides.push([5, at(0, '<h2>Ta présence</h2>') + at(.5, `<span class="big">${count(d.absences, 0)}</span><p>demi-journées d’absence</p>`) + at(1.4, `<span class="big">${count(d.retards, 0)}</span><p>retards</p>`)]);
->>>>>>> dffb7e9d8ac46baa7bdc8722d73edaf863c5248c
     for (let p = 0; p * 5 < got.length; p++) {
       const page = got.slice(p * 5, p * 5 + 5), total = Math.ceil(got.length / 5);
       slides.push([5 + page.length * 1.6, at(0, `<h2>Tes récompenses${total > 1 ? ` <small>${p + 1}/${total}</small>` : ''}</h2>`)
@@ -415,7 +385,6 @@
     const box = document.createElement('dialog');
     box.className = 'bul-show' + (still ? ' still' : '');
     box.setAttribute('aria-label', 'Mon récap du trimestre');
-<<<<<<< HEAD
     box.innerHTML = `<div class="bul-prog"></div><div class="bul-top">${round('pause', 'pause', 'Pause')}${round('close', 'close', 'Fermer')}</div>
       <div class="bul-slide" aria-live="polite"></div><div class="bul-nav">${round('prev', 'prev', 'Précédent')}${round('next', 'next', 'Suivant')}${round('skip', 'skip', 'Passer l’animation')}</div>`;
     document.body.append(box);
@@ -434,22 +403,6 @@
       el('.bul-prog').innerHTML = slides.map((x, i) => `<i class="${i < k || (i === k && (fixed || !dur)) ? 'on' : ''}">${i === k && dur && !fixed ? `<b style="animation-duration:${dur}s"></b>` : ''}</i>`).join('');
       el('.bul-slide').innerHTML = html;
       if (!fixed) box.querySelectorAll('[data-to]').forEach((b) => {
-=======
-    box.innerHTML = `<div class="bul-prog"></div><div class="bul-top"><button type="button" data-s="pause">Pause</button><button type="button" data-s="close">Fermer</button></div>
-      <div class="bul-slide" aria-live="polite"></div><div class="bul-nav"><button type="button" data-s="prev">Précédent</button><button type="button" data-s="next">Suivant</button></div>`;
-    document.body.append(box);
-    let k = 0;
-    const el = (c) => box.querySelector(c);
-    const go = (n) => {
-      k = Math.max(0, Math.min(slides.length - 1, n));
-      const [dur, html] = slides[k];
-      box.classList.remove('paused'); el('[data-s=pause]').textContent = 'Pause';
-      el('[data-s=pause]').hidden = still || !dur;
-      el('[data-s=prev]').disabled = k === 0; el('[data-s=next]').disabled = k === slides.length - 1;
-      el('.bul-prog').innerHTML = slides.map((x, i) => `<i class="${i < k || (i === k && (still || !dur)) ? 'on' : ''}">${i === k && dur && !still ? `<b style="animation-duration:${dur}s"></b>` : ''}</i>`).join('');
-      el('.bul-slide').innerHTML = html;
-      if (!still) box.querySelectorAll('[data-to]').forEach((b) => {
->>>>>>> dffb7e9d8ac46baa7bdc8722d73edaf863c5248c
         const to = +b.dataset.to, dec = +b.dataset.dec, start = +b.closest('.in').style.getPropertyValue('--d').replace('s', '') * 1000;
         let t = 0, last;
         b.textContent = '0';
@@ -469,12 +422,8 @@
       const a = e.target.closest('[data-s]')?.dataset.s || (e.target.closest('.bul-slide') ? 'next' : '');
       if (a === 'next') { if (k < slides.length - 1) go(k + 1); }
       if (a === 'prev') go(k - 1);
-<<<<<<< HEAD
       if (a === 'skip') go(k, true);
       if (a === 'pause') pauseLook(box.classList.toggle('paused'));
-=======
-      if (a === 'pause') { e.target.textContent = box.classList.toggle('paused') ? 'Reprendre' : 'Pause'; }
->>>>>>> dffb7e9d8ac46baa7bdc8722d73edaf863c5248c
       if (a === 'close' || a === 'story' || a === 'friends') box.close();
       if (a === 'story') wrapped(d);
       if (a === 'friends') { B.view = 'amis'; openTab('bulletin'); }
@@ -522,16 +471,10 @@
     <div class="card bul-list"><p class="mute bul-key">La barre montre ta moyenne sur 20, le trait vertical celle de la classe.</p>
       ${d.matieres.map((m) => `<article><header><h3>${esc(m.nom)}<small>${esc(m.prof)}</small></h3><div class="bul-note">${gap(m)}<b class="num">${m.eleve == null ? 'Non évalué' : fr(m.eleve)}</b></div></header>${bar(m)}${m.texte ? `<p>${esc(m.texte)}</p>` : ''}</article>`).join('')}
     </div>
-<<<<<<< HEAD
     ${(d.avis || []).map((a) => `<div class="card"><h3 class="bul-h">${esc(a.n)}</h3><p>${esc(a.v)}</p></div>`).join('')}
     ${d.pp ? `<div class="card"><h3 class="bul-h">Professeur principal</h3><p>${esc(d.pp)}</p></div>` : ''}
     ${d.conseil ? `<div class="card"><h3 class="bul-h">Conseil de classe</h3><p>${esc(d.conseil)}</p></div>` : ''}
     ${d.absences != null || d.retards != null ? `<div class="card"><h3 class="bul-h">Vie scolaire</h3><p>${d.absUnit ? 'Absences' : 'Absences (demi-journées)'} : <b>${d.absences ?? '–'}</b><br>Retards : <b>${d.retards ?? '–'}</b></p></div>` : ''}`;
-=======
-    ${d.pp ? `<div class="card"><h3 class="bul-h">Professeur principal</h3><p>${esc(d.pp)}</p></div>` : ''}
-    ${d.conseil ? `<div class="card"><h3 class="bul-h">Conseil de classe</h3><p>${esc(d.conseil)}</p></div>` : ''}
-    ${d.absences != null || d.retards != null ? `<div class="card"><h3 class="bul-h">Vie scolaire</h3><p>Absences (demi-journées) : <b>${d.absences ?? '–'}</b><br>Retards : <b>${d.retards ?? '–'}</b></p></div>` : ''}`;
->>>>>>> dffb7e9d8ac46baa7bdc8722d73edaf863c5248c
 
   function viewRewards(d) {
     const all = earned(d).filter((b) => b.has), got = all.filter((b) => b.tier).sort((a, b) => b.tier - a.tier), g = graded(d);
@@ -551,23 +494,14 @@
     const me = { nom: 'Toi', periode: periodOf(d), tiers: Object.fromEntries(earned(d).filter((b) => b.tier).map((b) => [b.id, b.tier])), moy: myMoy(d), me: true };
     const list = friends(), rank = [me, ...list].sort((a, b) => score(b.tiers) - score(a.tiers));
     return `<div class="card"><h3 class="bul-h">Partager mon trimestre</h3>
-<<<<<<< HEAD
         <label for="bulName">Nom affiché chez tes amis</label><input id="bulName" maxlength="20" value="${esc(store.get(lsKey('ed-bul-nom'), who()))}">
         <label class="keep"><input type="checkbox" id="bulAvg"${store.get(lsKey('ed-bul-moy'), false) ? ' checked' : ''}> Ajouter mes moyennes générales</label>
-=======
-        <label for="bulName">Nom affiché chez tes amis</label><input id="bulName" maxlength="20" value="${esc(store.get(lsKey('ed-bul-nom'), S.eleve.prenom || ''))}">
-        <label class="keep"><input type="checkbox" id="bulAvg"${store.get(lsKey('ed-bul-moy'), false) ? ' checked' : ''}> Ajouter mes moyennes (tronc commun et spécialités)</label>
->>>>>>> dffb7e9d8ac46baa7bdc8722d73edaf863c5248c
         <p class="mute">Le lien contient ce nom, le trimestre et tes récompenses. Jamais les appréciations ni les notes par matière.</p>
         <button type="button" id="bulShare">Inviter avec un lien ou un QR code</button> <button type="button" id="bulScan">Scanner un QR code</button></div>
       <div class="card"><h3 class="bul-h">Classement</h3>
         ${rank.map((f, k) => `<div class="bul-friend"><span class="num">${k + 1}</span><div><b>${esc(f.nom)}</b>${f.periode !== me.periode ? ` <small class="mute">${esc(f.periode)}</small>` : ''}
           <div class="bul-mini">${Object.entries(f.tiers).map(([id, t]) => `<span title="${BADGES.find((b) => b[0] === id)[1]} (${TIERS[t]})">${medal(id, t)}</span>`).join('')}</div>
-<<<<<<< HEAD
           ${f.moy && f.moy.some((x) => x != null) ? `<small class="mute">Moyenne ${fr(f.moy[0])}${f.moy[1] != null ? `, spécialités ${fr(f.moy[1])}` : ''}</small>` : ''}</div>
-=======
-          ${f.moy && f.moy.some((x) => x != null) ? `<small class="mute">Tronc commun ${fr(f.moy[0])}, spécialités ${fr(f.moy[1])}</small>` : ''}</div>
->>>>>>> dffb7e9d8ac46baa7bdc8722d73edaf863c5248c
           <b class="num">${score(f.tiers)} pts</b>${f.me ? '<span></span>' : `<button type="button" class="bul-del" data-i="${list.indexOf(f)}" aria-label="Retirer ${esc(f.nom)}">×</button>`}</div>`).join('')}
         ${list.length ? '' : '<p class="mute">Colle ci-dessous le message d’un ami pour vous comparer.</p>'}
         <label for="bulCode">Lien ou message reçu d’un ami</label><input id="bulCode" autocomplete="off"><button type="button" id="bulAdd">Ajouter cet ami</button><p class="mute" id="bulMsg" role="status"></p></div>`;
@@ -626,8 +560,4 @@
   };
   window.bulParse = parse;
   if (!$('#app').classList.contains('hidden')) window.bulSync();
-<<<<<<< HEAD
 })(window.BulHost || { S, $, esc, store, modal, openTab, openShare, menuLoadScript, isParent, api, fileBlob });
-=======
-})();
->>>>>>> dffb7e9d8ac46baa7bdc8722d73edaf863c5248c
