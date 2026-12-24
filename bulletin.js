@@ -41,7 +41,9 @@
 
   // ----- Lecture du PDF : les mises en page changent d'un établissement à l'autre. On se repère sur les en-têtes (Elève, Classe, Appréciations)
   //       et sur les traits du tableau, qui délimitent les matières ; sans traits, sur la position des moyennes. -----
-  function parse(items, rules = []) {
+  function parse(all0, rules = []) {
+    const vertical = all0.filter((i) => i.rot).map((i) => i.s.replace(/\.$/, '').toLowerCase()); // noms des pôles, en marge
+    const items = all0.filter((i) => !i.rot);
     const find = (re, ok = () => true) => items.find((i) => re.test(i.s) && ok(i));
     const mid = (i) => i.x + i.w / 2, yc = (i) => i.y - (i.h || 8) * 0.35; // centre visuel du texte
     let hE, hA, guessed = null;
@@ -62,14 +64,18 @@
       guessed = second && second.x - first.x < 90 ? second.x : null;
     }
     const near = (re) => find(re, (i) => i.x > hE.x && i.x < hA.x && Math.abs(i.y - hE.y) < 20);
-    const cols = [['eleve', near(/^\*$/)], ['classe', near(/^(Class|Moy\.? ?cl)/i)], ['min', near(/^Min/i)], ['max', near(/^(Max|Sup)/i)], ['nbc', near(/^\*\*$/)]]
+    const cols = [['eleve', near(/^\*$/)], ['classe', near(/^(Class|Clas\.?$|Moy\.? ?cl)/i)], ['med', near(/^M[ée]d/i)], ['min', near(/^Min/i)], ['max', near(/^(Max|Sup)/i)], ['nbc', near(/^\*\*$/)]]
       .map(([k, h]) => h && [k === 'eleve' ? 'nb' : k, mid(h)]).filter(Boolean);
     cols.unshift(['eleve', mid(hE)]);
     if (guessed) cols.push(['classe', guessed]);
     const left = hE.x - 8, textStart = Math.max(...cols.map((c) => c[1])) + 7;
     // fin du tableau : le plus haut des repères de pied de page
-    const end = items.filter((i) => i.y > hE.y + 10 && /Nombre de devoirs|^Moyennes? (Tronc|g[ée]n[ée]rale)|d.absence|^Appr[ée]ciation (du|g[ée]n[ée]rale)|^Professeur Principal|^Vie scolaire/i.test(i.s)).sort((a, b) => a.y - b.y)[0];
+    const end = items.filter((i) => i.y > hE.y + 10 && /Nombre de devoirs|^Moyennes? (Tronc|g[ée]n[ée]rale)|d.absence|^Appr[ée]ciation (du|g[ée]n[ée]rale)|^Professeur Principal|^Vie scolaire|^Absences?\s*:/i.test(i.s)).sort((a, b) => a.y - b.y)[0];
     const bottom = end ? end.y - 4 : Infinity;
+    // certains bulletins ont une colonne « Éléments du programme » avant les appréciations : on ne garde que les appréciations
+    const program = find(/[ÉE]l[ée]ments? (du|de) programme|^Comp[ée]tences|^Programme/i, (i) => i.x > hE.x && i.x < hA.x && Math.abs(i.y - hE.y) < 20);
+    const right = Math.max(0, ...rules.filter((r) => r.y > hE.y - 20 && r.y < bottom + 8).map((r) => r.x1));
+    const appStart = program && right > mid(hA) ? 2 * mid(hA) - right : textStart;
     const lines = (list) => { // texte d'une zone, ligne par ligne
       const out = [];
       for (const i of [...list].sort((a, b) => a.y - b.y)) { const l = out[out.length - 1]; if (l && Math.abs(i.y - l[0].y) < 3) l.push(i); else out.push([i]); }
@@ -98,7 +104,7 @@
       const profs = names.filter(isProf);
       const m = {
         nom: join(names.filter((i) => !isProf(i))), prof: join(profs).replace(/\s*-\s*(Mme|M\.)?\s*$/, ''), eleve: null, classe: null,
-        texte: join(band.filter((i) => i.x >= textStart - 3 && !names.includes(i))),
+        texte: join(band.filter((i) => i.x >= appStart - 3 && !names.includes(i))),
       };
       for (const i of band.filter((i) => !names.includes(i) && i.x < textStart - 3 && isMark(i))) {
         const c = cols.reduce((a, b) => (Math.abs(b[1] - mid(i)) < Math.abs(a[1] - mid(i)) ? b : a))[0];
@@ -108,9 +114,11 @@
       if (!m.nom && m.prof && matieres.length && !matieres[matieres.length - 1].prof) matieres[matieres.length - 1].prof = m.prof; // professeur dans sa propre case
       if (!m.nom || /^(Disciplines?|Mati[èe]res?|Moyennes?)$/i.test(m.nom)) continue;
       // ligne de pôle (« ENSEIGNEMENT LITTÉRAIRE », « AUTRES »…) : sa moyenne n'est pas celle d'une matière
-      (!m.texte && !m.prof && /^(ENSEIGNEMENT (LITT|SCIENTIF|ARTIST)|AUTRES$|P[ÔO]LE |DOMAINE |BLOC )/i.test(m.nom) ? groupes : matieres).push(m);
+      const n = m.nom.toLowerCase(), marge = vertical.some((v) => v.length > 3 && (n === v || n.startsWith(v) || v.startsWith(n)));
+      (!m.texte && !m.prof && (marge || /^(ENSEIGNEMENT (LITT|SCIENTIF|ARTIST)|AUTRES$|P[ÔO]LE |DOMAINE |BLOC )/i.test(m.nom)) ? groupes : matieres).push(m);
     }
     if (groupes.length === 1) matieres.push(groupes.pop()); // seul, c'est une vraie matière
+    for (let k = matieres.length - 1; k >= 0; k--) if (matieres[k].eleve == null && !matieres[k].texte) matieres.splice(k, 1); // ligne sans note ni avis : rien à montrer
     if (matieres.filter((m) => m.eleve != null).length < 3) return null;
 
     const after = items.filter((i) => i.y >= bottom - 4 || i.y < hE.y);
@@ -120,15 +128,21 @@
       const l = find(re);
       return l ? items.filter((i) => Math.abs(i.y - l.y) < 4 && i.x > l.x + l.w - 2).sort((a, b) => a.x - b.x).map((i) => num(i.s)).filter((n) => n != null) : [];
     };
-    const abs = pick(/absence(?:\(s\)|s)?\s*:?\s*(\d+)/i), ret = pick(/retard(?:\(s\)|s)?\s*:?\s*(\d+)/i);
+    const aucun = (re) => (pick(re) ? ['', '0'] : null);
+    const abs0 = pick(/absence(?:\(s\)|s)?\s*:?\s*(\d+)/i), ret0 = pick(/retard(?:\(s\)|s)?\s*:?\s*(\d+)/i);
+    const abs = abs0 || aucun(/aucune absence/i), ret = ret0 || aucun(/aucun retard/i);
     // blocs de commentaires : sous leur titre, jusqu'au titre suivant ou au pied de page
-    const HEAD = /^(Professeur Principal|Pr[ée]fet|Appr[ée]ciation (du|g[ée]n[ée]rale)|Avis du conseil|Observations? (du|g[ée]n[ée]rales?))/i;
+    const HEAD = /^(Professeur Principal|Pr[ée]fet|Appr[ée]ciation (du|g[ée]n[ée]rale|globale)|Avis du conseil|Observations? (du|g[ée]n[ée]rales?))/i;
     const heads = after.filter((i) => HEAD.test(i.s)).sort((a, b) => a.y - b.y);
     const chef = find(/CHEF D.[ÉE]TABLISSEMENT|^Le (Chef|Directeur|Proviseur|Principal)/i);
     const stop = find(/^(Bulletin [àa] conserver|Document [àa]|Aucun duplicata)/i, (i) => i.y > bottom);
     const avis = heads.map((h, k) => {
       const to = Math.min(heads[k + 1] ? heads[k + 1].y - 4 : h.y + 110, stop && stop.y > h.y ? stop.y - 4 : Infinity);
-      return { n: h.s.replace(/\s*(Monsieur|Madame|M\.|Mme)\s.*$/, ''), v: join(items.filter((i) => i.y > h.y + 4 && i.y < to && (!chef || chef.y < h.y - 4 || i.x < chef.x - 40))) };
+      // le commentaire peut commencer sur la ligne du titre (« Appréciation globale : … »)
+      const [titre, ...suite] = h.s.split(':');
+      const same = suite.length ? [suite.join(':').trim(), join(items.filter((i) => i !== h && Math.abs(i.y - h.y) < 4 && i.x > h.x + h.w - 2))].join(' ').trim() : '';
+      const below = same ? '' : join(items.filter((i) => i.y > h.y + 4 && i.y < to && (!chef || chef.y < h.y - 4 || i.x < chef.x - 40)));
+      return { n: titre.trim().replace(/\s*(Monsieur|Madame|M\.|Mme)\s.*$/, ''), v: same || below };
     }).filter((a) => a.v);
     const all = items.map((i) => i.s).join(' ');
     const moyennes = [['Moyenne générale', sameLine(/^Moyennes? g[ée]n[ée]rale/i)], ['Tronc commun', sameLine(/^Moyenne Tronc/i)], ['Spécialités', sameLine(/^Moyenne Sp[ée]cialit/i)], ['Options', sameLine(/^Moyenne Option/i)]]
@@ -136,7 +150,7 @@
     for (const g of groupes) if (g.eleve != null) moyennes.push({ n: title(g.nom), eleve: g.eleve, classe: g.classe });
     return {
       titre: (/\d\s*(?:er|e|[èe]me)\s+(?:Trimestre|Semestre)|(?:Trimestre|Semestre)\s+\d/i.exec(all) || ['Bulletin'])[0],
-      annee: (/20\d\d\s*[-/]\s*20\d\d/.exec(all) || [''])[0],
+      annee: (/20\d\d\s*[-/]\s*20\d\d/.exec(all) || [''])[0].replace(/\s*[-/]\s*/, '-'),
       matieres, moyennes, avis, absences: abs ? +abs[1] : null, retards: ret ? +ret[1] : null,
       pp: '', conseil: avis.map((a) => a.v).join(' '),
     };
@@ -225,6 +239,26 @@
     return data;
   }
 
+  // Texte d'une page avec ses positions : les libellés écrits à la verticale sont marqués, le « faux gras » (même texte imprimé deux fois) est dédoublonné.
+  function pageText(list, height, off) {
+    const out = [];
+    for (const t of list) {
+      const s = t.str.trim();
+      if (!s) continue;
+      const i = { s, x: t.transform[4], y: off + height - t.transform[5], w: t.width, h: t.height, rot: Math.abs(t.transform[1]) > 0.1 };
+      if (out.some((o) => o.s === s && Math.abs(o.x - i.x) < 1.5 && Math.abs(o.y - i.y) < 1.5)) continue;
+      // pdf.js colle parfois une moyenne au texte de la case voisine (« 14,36 14,25 », « 13,80 - Dispositif… ») : on les sépare
+      let rest = i;
+      for (let m; !rest.rot && (m = /^(\d{1,2},\d{2})\s+(?=\d{1,2},\d{2}|[-•])/.exec(rest.s));) {
+        const used = rest.w * m[0].length / rest.s.length;
+        out.push({ ...rest, s: m[1], w: rest.w * m[1].length / rest.s.length });
+        rest = { ...rest, s: rest.s.slice(m[0].length), x: rest.x + used, w: rest.w - used };
+      }
+      out.push(rest);
+    }
+    return out;
+  }
+
   async function analyse(url) {
     await menuLoadScript(PDFJS + 'pdf.min.js');
     pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
@@ -235,7 +269,7 @@
       const items = [], rules = [];
       for (let p = 1, off = 0; p <= pdf.numPages; p++) {
         const page = await pdf.getPage(p), h = page.view[3];
-        for (const t of (await page.getTextContent()).items) if (t.str.trim()) items.push({ s: t.str.trim(), x: t.transform[4], y: off + h - t.transform[5], w: t.width, h: t.height });
+        items.push(...pageText((await page.getTextContent()).items, h, off));
         rules.push(...await pageRules(page, off));
         off += h;
       }

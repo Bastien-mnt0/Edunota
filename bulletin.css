@@ -104,3 +104,7 @@ button.bul-del{margin:0;padding:2px 8px;background:none;color:var(--mute);font-s
 .bul-head button{margin:0}
 #bulPages{margin-top:14px}
 .bul-test{display:inline-block;padding:8px 14px;border:1px dashed var(--accent);border-radius:6px;cursor:pointer;font-weight:700}
+/* barre du haut : même hauteur et même ligne pour la liste et les boutons */
+.bul-head>*{box-sizing:border-box;height:42px;margin-top:0;margin-bottom:0}
+.bul-head>button,.bul-head>.bul-test,.bul-head>.bul-pdf{display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.bul-head>.bul-test{font-size:1rem;color:var(--ink)}
